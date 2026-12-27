@@ -1,11 +1,11 @@
-"""MCP servers for Rio Desktop, added and removed while the app runs.
+"""MCP servers for RioFlow, added and removed while the app runs.
 
 Servers live in RIO_HOME/mcp.json ({"mcpServers": {name: {command, args, env, cwd} or {url, headers}}}, the usual
-format), next to the ones the user already set up in Claude, Codex and other AI apps (desktop/other_apps.py). Rio can add servers itself with
+format), next to the ones the user already set up in Claude, Codex and other AI apps (desktop/other_apps.py). RioFlow can add servers itself with
 the mcp_add_server tool (after the user approves), for example after installing one from a GitHub link. Accounts the
 user connects (ACCOUNTS) are servers on the web with a sign-in (desktop/mcp_http.py).
 
-A tool is `<server>__<tool>`. The tools of a program the user added to Rio itself are always in the model's list. All
+A tool is `<server>__<tool>`. The tools of a program the user added to RioFlow itself are always in the model's list. All
 others are looked up when needed (mcp_server_tools, mcp_use_tool): a hundred tools in every message would slow a
 local model down badly.
 """
@@ -86,7 +86,7 @@ class MCPHub:
             threading.Thread(target=self._follow, args=(set(want),), daemon=True, name="mcp-follow").start()
 
     def _follow(self, had: set, every: float = 60):
-        """What the user adds or removes in another app while Rio is open comes and goes by itself."""
+        """What the user adds or removes in another app while RioFlow is open comes and goes by itself."""
         while True:
             time.sleep(every)
             want = self.specs()
@@ -166,7 +166,7 @@ class MCPHub:
         self._write_own(own)
         mcp_http.sign_out(name)
         ran = self._stop(name)
-        if not existed and name in self._all():          # it comes from another app: Rio only stops using it
+        if not existed and name in self._all():          # it comes from another app: RioFlow only stops using it
             self.turn(name, False)
         return {"removed": existed or ran, "name": name}
 
@@ -193,7 +193,7 @@ class MCPHub:
         for name, spec in self._all().items():
             srv = self.servers.get(name)
             out.append({"name": name, "command": spec.get("url", "").split("?")[0] or " ".join([spec["command"], *spec.get("args", [])]),
-                        "source": spec.get("_from", "Rio"), "account": spec.get("account", ""),
+                        "source": spec.get("_from", "RioFlow"), "account": spec.get("account", ""),
                         "state": "off" if name not in on else "signing in" if name in self.signing
                         else "starting" if name in self.starting else "running" if srv
                         else "sign in" if name in self.locked else "error" if name in self.errors else "starting",

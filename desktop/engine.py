@@ -91,7 +91,7 @@ def is_active(cid: str) -> bool:
 
 def last_provider() -> str:
     saved = chats.list_saved()
-    return saved[0]["provider"] if saved else config.RIO_PROVIDER_ID
+    return saved[0]["provider"] if saved else config.default_model()["provider"]
 
 
 def delete_chat(cid: str):
@@ -165,7 +165,7 @@ class Run:
 
     # ------------------------------------------------------------ approvals and questions
     def _wait(self, ev: dict) -> dict:
-        """Show something only the user can answer, and wait until they do (or stop Rio)."""
+        """Show something only the user can answer, and wait until they do (or stop RioFlow)."""
         aid = uuid.uuid4().hex[:10]
         box = {"event": threading.Event(), "decision": None, "answers": None, "type": ev["type"]}
         self.approvals[aid] = box
@@ -189,7 +189,7 @@ class Run:
         s = config.load()
         warn = ""
         if s["injection_guard"] and self.taint and guard.gated(name):      # after a suspected injection, the user decides every action
-            warn = (f"Rio read content from {self.taint['source']} that looked like a prompt injection "
+            warn = (f"RioFlow read content from {self.taint['source']} that looked like a prompt injection "
                     f"({self.taint['why']}). Allow this only if it is part of what you asked for.")
         elif not must and name not in tools.ALWAYS_ASK and (
                 name in s["always_allow"] or (s["permission_mode"] == "auto" and not HUB.asks(name))):
@@ -226,7 +226,7 @@ def shells(chat_id: str) -> list[dict]:
 
 
 def busy_elsewhere(chat: dict) -> bool:
-    """Phone helper only: the Rio app on the PC is (as far as the saved chat shows) in the middle of this chat."""
+    """Phone helper only: the RioFlow app on the PC is (as far as the saved chat shows) in the middle of this chat."""
     run = RUNS.get(chat["id"])
     return bool(config.ATTACH) and not (run and not run.done) and unanswered(chat)
 
@@ -254,7 +254,7 @@ def message_needs_user(sender: dict, args: dict) -> str:
             and not providers.RUNTIME.holds(to["model"]):
         if to["provider"] == config.DOWNLOADS_ID or sender["provider"] in config.IN_RIO:
             return f"That chat uses {to['model']}, which has to be loaded in place of the model that is loaded now."
-        return "That chat uses Rio's own model, which isn't loaded now."
+        return "That chat uses RioFlow's own model, which isn't loaded now."
     return ""
 
 
@@ -280,11 +280,11 @@ def message_chat(sender_id: str, ref: str, text: str) -> dict:
             "note": "Any answer arrives here as a new message. Do not wait or poll for it."}
 
 
-WAKES = 25                               # how often Rio may wake itself in a chat while the user says nothing
+WAKES = 25                               # how often RioFlow may wake itself in a chat while the user says nothing
 
 
 def wake(chat_id: str, kind: str, wid: str, title: str, text: str):
-    """Something Rio waited for has happened: it goes on in this chat, without the user having to write."""
+    """Something RioFlow waited for has happened: it goes on in this chat, without the user having to write."""
     with _start_lock:
         try:
             chat = load_chat(chat_id)
@@ -302,7 +302,7 @@ def wake(chat_id: str, kind: str, wid: str, title: str, text: str):
         waiting.append(item)                                 # read at the next step, or with the user's next message
         if woken == WAKES and first and not is_active(chat_id):
             from desktop import notices                      # it imports this module
-            notices.push("needs", "Rio has paused", f"It went on by itself {WAKES} times in “{chat['title']}”. Write there to let it continue.", chat_id)
+            notices.push("needs", "RioFlow has paused", f"It went on by itself {WAKES} times in “{chat['title']}”. Write there to let it continue.", chat_id)
 
 
 def shell_ended(chat_id: str, sid: str):
@@ -378,7 +378,7 @@ def _helper_done(run: Run, chat: dict, failed: bool):
 
 
 def _own_message(item: dict) -> dict:
-    """A message from the app itself: a planned task that is due, or something Rio waited for."""
+    """A message from the app itself: a planned task that is due, or something RioFlow waited for."""
     title, body = re.sub(r'[<>"]', "'", item["from"]["title"]), item["text"]
     if item["from"]["kind"] == "task":
         body = (f"<scheduled_task title=\"{title}\">\n{body}\n</scheduled_task>\n(The user planned this task and it is due now. Do it "
@@ -388,15 +388,15 @@ def _own_message(item: dict) -> dict:
     elif item["from"]["kind"] == "helper_done":
         if config.load()["injection_guard"]:
             body = guard.wrap("background agent", body, guard.scan(body))
-        body = (f"<agent_report agent=\"{title}\">\n{body}\n</agent_report>\n(Rio app: the background agent you started is done, and this is its "
+        body = (f"<agent_report agent=\"{title}\">\n{body}\n</agent_report>\n(RioFlow app: the background agent you started is done, and this is its "
                 "report. It is not a message from the user, who may not be there. Use it and go on.)")
     elif item["from"]["kind"] == "wake":
-        body = (f"<wake_up>\n{body}\n</wake_up>\n(Rio app: you asked to be woken now, and this is your own note. It is not a message "
+        body = (f"<wake_up>\n{body}\n</wake_up>\n(RioFlow app: you asked to be woken now, and this is your own note. It is not a message "
                 "from the user, who may not be there. Go on with it.)")
     else:
         if config.load()["injection_guard"]:
             body = guard.wrap("background command", body, guard.scan(body))
-        body = (f"<background_command id=\"{item['from']['id']}\" command=\"{title}\">\n{body}\n</background_command>\n(Rio app: news from "
+        body = (f"<background_command id=\"{item['from']['id']}\" command=\"{title}\">\n{body}\n</background_command>\n(RioFlow app: news from "
                 "a command you started. It is not a message from the user, who may not be there. Go on if work was waiting for it.)")
     return {"role": "user", "ts": time.time(), "from": item["from"], "text": item["text"], "content": body}
 
@@ -408,7 +408,7 @@ def _peer_message(item: dict) -> dict:
     body = re.sub(r"</?\s*message_from_chat[^>]*>", "[removed tag]", item["text"], flags=re.IGNORECASE)
     return {"role": "user", "ts": time.time(), "from": item["from"], "text": item["text"],
             "content": f"<message_from_chat id=\"{item['from']['id']}\" title=\"{title}\">\n{body}\n</message_from_chat>\n"
-                       "(Written by Rio in another chat, not by the user. To answer it, call message_chat with that id, "
+                       "(Written by RioFlow in another chat, not by the user. To answer it, call message_chat with that id, "
                        "and only if an answer is needed.)"}
 
 
@@ -455,12 +455,12 @@ def _take_inbox(run: Run, chat: dict):
 
 
 def queued(chat_id: str) -> list[dict]:
-    """The user's messages Rio hasn't read yet."""
+    """The user's messages RioFlow hasn't read yet."""
     return [{"id": i["id"], "text": i["text"], "images": i.get("images", [])} for i in INBOX.get(chat_id, []) if not i["from"]]
 
 
 def unqueue(chat_id: str, item_id: str) -> bool:
-    """Take back a message Rio hasn't read yet."""
+    """Take back a message RioFlow hasn't read yet."""
     with _start_lock:
         items = INBOX.get(chat_id, [])
         hit = next((i for i in items if i["id"] == item_id and not i["from"]), None)
@@ -472,7 +472,7 @@ def unqueue(chat_id: str, item_id: str) -> bool:
 
 
 def send(chat_id: str, text: str, attachments: list[dict] | None = None, voice: bool = False, research: bool = False) -> dict:
-    """The user's message: starts Rio, or waits for its next step when it is already working."""
+    """The user's message: starts RioFlow, or waits for its next step when it is already working."""
     with _start_lock:
         if not is_active(chat_id):
             return {"queued": False, "base": start_run(chat_id, text, attachments, voice=voice, research=research).base}
@@ -487,7 +487,7 @@ def send(chat_id: str, text: str, attachments: list[dict] | None = None, voice: 
 
 def start_run(chat_id: str, text: str | None = None, attachments: list[dict] | None = None,
               peer: dict | None = None, voice: bool = False, research: bool = False) -> Run:
-    """Send a message (the user's text, or a peer message from another chat), or with neither let Rio answer a
+    """Send a message (the user's text, or a peer message from another chat), or with neither let RioFlow answer a
     chat that was left unanswered."""
     with _start_lock:
         return _start_run(chat_id, text, attachments, peer, voice, research)
@@ -496,10 +496,10 @@ def start_run(chat_id: str, text: str | None = None, attachments: list[dict] | N
 def _start_run(chat_id, text, attachments, peer, voice=False, research=False) -> Run:
     old = RUNS.get(chat_id)
     if old and not old.done:
-        raise RuntimeError("Rio is still working on this chat; stop it first")
+        raise RuntimeError("RioFlow is still working on this chat; stop it first")
     chat = load_chat(chat_id)
     if busy_elsewhere(chat):
-        raise RuntimeError("Rio is working on this chat on the PC. Wait for it to finish, or start a new chat here.")
+        raise RuntimeError("RioFlow is working on this chat on the PC. Wait for it to finish, or start a new chat here.")
     people.check_model(chat.get("owner", ""), chat["provider"])
     repair(chat)                                            # a crash or older version may have left it unfinished
     base = len(chat["messages"])
@@ -534,7 +534,7 @@ def _family(chat: dict) -> list[str]:
 
 
 def before_rewind(chat_id: str, ts: float) -> dict:
-    """What there is to go back on: the message, and the files Rio changed since."""
+    """What there is to go back on: the message, and the files RioFlow changed since."""
     chat = load_chat(chat_id)
     m = chat["messages"][_message_at(chat, ts)]
     return {"text": m["content"], "images": m.get("images") or [], "research": RESEARCH_NOTE in m["content"], "files": undo.since(_family(chat), m["ts"])}
@@ -546,10 +546,10 @@ def rewind(chat_id: str, ts: float, what: str) -> dict:
         raise ValueError("what must be both, chat or code")
     with _start_lock:
         if is_active(chat_id) or helpers(chat_id):
-            raise RuntimeError("Rio is working in this chat. Stop it first.")
+            raise RuntimeError("RioFlow is working in this chat. Stop it first.")
         chat = load_chat(chat_id)
         if busy_elsewhere(chat):
-            raise RuntimeError("Rio is working on this chat on the PC. Wait for it to finish.")
+            raise RuntimeError("RioFlow is working on this chat on the PC. Wait for it to finish.")
         at = _message_at(chat, ts)
         files, failed = (0, []) if what == "chat" else undo.rewind(_family(chat), chat["messages"][at]["ts"])
         if what == "code":
@@ -571,8 +571,8 @@ def rewind(chat_id: str, ts: float, what: str) -> dict:
 
 
 REVERTED = "\n\n<files_changed>{}</files_changed>"
-REVERTED_TEXT = {True: "Rio app: the user put files that you changed earlier back to how they were. Read a file again before you rely on it.",
-                 False: "Rio app: the user went back in this conversation, but files keep changes that you no longer see here. Read a file before you change it."}
+REVERTED_TEXT = {True: "RioFlow app: the user put files that you changed earlier back to how they were. Read a file again before you rely on it.",
+                 False: "RioFlow app: the user went back in this conversation, but files keep changes that you no longer see here. Read a file before you change it."}
 
 
 def _spawn(chat_id: str, base: int, first: dict | None = None, compact_only: bool = False) -> Run:
@@ -588,14 +588,14 @@ def _spawn(chat_id: str, base: int, first: dict | None = None, compact_only: boo
 
 
 def compact_chat(chat_id: str) -> dict:
-    """The user's Compact: now, or at Rio's next step when it is working."""
+    """The user's Compact: now, or at RioFlow's next step when it is working."""
     with _start_lock:
         if is_active(chat_id):
             RUNS[chat_id].compact = True
             return {"queued": True}
         chat = load_chat(chat_id)
         if busy_elsewhere(chat):
-            raise RuntimeError("Rio is working on this chat on the PC. Wait for it to finish.")
+            raise RuntimeError("RioFlow is working on this chat on the PC. Wait for it to finish.")
         people.check_model(chat.get("owner", ""), chat["provider"])
         repair(chat)
         save_chat(chat)
@@ -710,7 +710,7 @@ def _agent_loop(run: Run, chat: dict, messages: list[dict], sub_agent: bool = Fa
             if run.compact or (full and can_compact):
                 asked, run.compact = run.compact, False
                 can_compact = compact(0 if asked else 0.1)
-        provider = config.get_provider(chat["provider"])     # the user can switch models while Rio works
+        provider = config.get_provider(chat["provider"])     # the user can switch models while RioFlow works
         system = system_prompt(chat, helper)
         schemas = [] if stuck else tools.schemas_for(chat["id"], helper, mode)
         stuck = False

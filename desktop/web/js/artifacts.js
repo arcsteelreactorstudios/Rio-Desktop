@@ -1,5 +1,5 @@
 "use strict";
-/* Artifacts: what Rio shows in the chat. Pages run in a sealed frame with an origin of its own: no access to Rio's
+/* Artifacts: what RioFlow shows in the chat. Pages run in a sealed frame with an origin of its own: no access to RioFlow's
    page, key or API, and no connections of their own except to load well-known libraries. */
 
 const LIBS = "https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com";
@@ -36,7 +36,7 @@ function artifactCard(a) {
     if (m.height && !big) { const f = $("iframe", view); if (f) f.style.height = Math.min(560, Math.max(80, +m.height || 0)) + "px"; scrollEnd(); }
     if (m.error && bad.classList.contains("hidden")) {
       const text = String(m.error).slice(0, 300); bad.classList.remove("hidden");
-      bad.append(el("span", { class: "grow" }, text), el("button", { class: "btn sm", onclick: () => { const i = $("#input"); i.value = `“${a.title}” shows this error: ${text}\nPlease fix it.`; i.dispatchEvent(new Event("input")); i.focus(); } }, "Ask Rio to fix it"));
+      bad.append(el("span", { class: "grow" }, text), el("button", { class: "btn sm", onclick: () => { const i = $("#input"); i.value = `“${a.title}” shows this error: ${text}\nPlease fix it.`; i.dispatchEvent(new Event("input")); i.focus(); } }, "Ask RioFlow to fix it"));
     }
   };
   const drawn = big => a.kind === "picture" ? el("img", { src: imageUrl(a.artifact), alt: a.title })

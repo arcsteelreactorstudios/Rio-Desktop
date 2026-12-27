@@ -11,16 +11,18 @@ async function meet(only = "") {
   const bar = el("div", { class: "meet-bar", role: "progressbar", "aria-label": "Getting to know each other", "aria-valuemin": 0, "aria-valuemax": m.steps.length });
   const back = el("button", { class: "btn sm", onclick: () => { const k = step === "finish" ? m.steps.length : m.steps.findIndex(s => s.id === step); if (k > 0) question(m.steps[k - 1].id); } }, "Back");
   const leave = el("button", { class: "btn sm", onclick: () => only ? close() : skip() }, only ? "Cancel" : "Skip for now");
+  const strip = el("div", { class: "runtime-note meet-get hidden" });
   const page = el("div", { class: "meet", role: "dialog", "aria-modal": "true", "aria-label": "Meet your assistant" },
-    el("header", { class: "meet-top" }, icon("rio-logo", "meet-logo"), bar, back, leave), talk, reply);
+    el("header", { class: "meet-top" }, icon("rio-logo", "meet-logo"), bar, back, leave), only ? null : strip, talk, reply);
   const close = () => { page.remove(); $("#app").inert = false; };
   const at = id => m.steps.find(s => s.id === id);
 
   const says = text => { const b = el("div", { class: "body md" }); b.innerHTML = md(text); return el("div", { class: "msg-ai" }, icon("rio-logo", "who"), b); };
   const you = s => el("div", { class: "msg-user" }, el("button", { class: "bubble meet-said", title: "Change this answer", onclick: () => !busy && question(s.id) },
     s.skipped ? "Skipped" : showAnswer(s.answer), icon("i-pen", "ic sm")));
-  const hello = () => `Hello! It looks like this is our first time meeting. I'm running on **${m.model}** in the Rio app, and I don't have a name of my own yet, so before we get started I'd like to get a few things sorted out.\n\nFirst: what would you like to call me?`;
-  const again = () => `Hello again! I'm running on **${m.model}** in the Rio app. Let's go over who I am. Your earlier answers are filled in: keep them or change them.\n\nWhat would you like to call me?`;
+  const runs = () => !m.model ? "I don't have a model to think with yet; you can choose one later" : getting(S.state.default_model) ? `My model, **${m.model}**, is still downloading, so let's use the time` : `I'm running on **${m.model}** in the RioFlow app`;
+  const hello = () => `Hello! It looks like this is our first time meeting. ${runs()}. I don't have a name of my own yet, so before we get started I'd like to get a few things sorted out.\n\nFirst: what would you like to call me?`;
+  const again = () => `Hello again! ${runs()}. Let's go over who I am. Your earlier answers are filled in: keep them or change them.\n\nWhat would you like to call me?`;
   const opening = s => s.id !== m.steps[0].id ? s.ask : at("ai_name").answer ? again() : hello();
   const down = () => talk.scrollTo({ top: talk.scrollHeight, behavior: "smooth" });
 
@@ -102,6 +104,7 @@ async function meet(only = "") {
   $(".meet")?.remove(); closeModal();
   $("#app").inert = true; document.body.append(page);
   if (only) return question(only);
+  if (getting(S.state.default_model)) fillGetting(strip, S.state.default_model);
   // coming back halfway: what was said before, then the question it stopped at
   for (const s of m.steps.slice(0, m.at === "finish" ? m.steps.length : m.steps.findIndex(x => x.id === m.at)))
     talk.append(says(opening(s)), you({ ...s, skipped: !s.answer }));

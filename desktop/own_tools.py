@@ -1,4 +1,4 @@
-"""Tools Rio made for itself: small programs it wrote, tried out and kept, to use again in any chat.
+"""Tools RioFlow made for itself: small programs it wrote, tried out and kept, to use again in any chat.
 
 Each is a folder RIO_HOME/tools/<name> with tool.json (what it does, its arguments) and the program. A program reads its
 arguments as JSON from standard input and prints its answer. Keys it needs come as environment variables from Windows'
@@ -20,7 +20,7 @@ from desktop import config
 
 DIR = config.HOME / "tools"
 FILES = {"python": "tool.py", "powershell": "tool.ps1", "bash": "tool.sh", "javascript": "tool.js"}
-KEYS = "Rio tool keys"
+KEYS = "RioFlow tool keys"
 LONGEST = 600                                # seconds a tool may run
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 

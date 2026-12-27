@@ -1,4 +1,4 @@
-"""Rio on an Android phone: over the home Wi-Fi, or from any network through Tailscale.
+"""RioFlow on an Android phone: over the home Wi-Fi, or from any network through Tailscale.
 
 The phone gets the same interface as the app window, over HTTPS on PHONE_PORT. The certificate is made on this PC and
 the phone app accepts only that one; every /api request needs the phone's own key. USB is needed once, to install the
@@ -7,7 +7,7 @@ app and hand over the addresses, the key and the certificate's fingerprint. Noth
 Away from home the phone uses this PC's Tailscale address: a private, encrypted network between the user's own
 devices, so nothing here is open to the internet. The app checks the certificate on every address it tries.
 
-    pythonw -m desktop.phone            # serve the phone next to a Rio app that is already open, using its engine
+    pythonw -m desktop.phone            # serve the phone next to a RioFlow app that is already open, using its engine
     python  -m desktop.phone --connect  # the same, and set up the plugged-in phone first
 """
 from __future__ import annotations
@@ -59,7 +59,7 @@ def _fingerprint() -> str:
     from cryptography.hazmat.primitives.asymmetric import ec
     if not (CERT.exists() and CERT_KEY.exists()):
         k = ec.generate_private_key(ec.SECP256R1())
-        name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "Rio")])
+        name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "RioFlow")])
         now = datetime.datetime.now(datetime.timezone.utc)
         cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(k.public_key())
                 .serial_number(x509.random_serial_number()).not_valid_before(now - datetime.timedelta(days=1))
@@ -72,14 +72,14 @@ def _fingerprint() -> str:
 
 
 def safety_code() -> str:
-    """The start of the fingerprint, to compare by eye in Rio Companion on another computer."""
+    """The start of the fingerprint, to compare by eye in RioFlow Companion on another computer."""
     f = _fingerprint()
     return " ".join(f[i:i + 4] for i in range(0, 20, 4))
 
 
 # ------------------------------------------------------------------ serving
 def serve() -> bool:
-    """Listen for the phone. False if another Rio on this PC already does."""
+    """Listen for the phone. False if another RioFlow on this PC already does."""
     global _thread
     if _thread and _thread.is_alive():
         return True
@@ -92,7 +92,7 @@ def serve() -> bool:
         sock.bind(("0.0.0.0", PHONE_PORT))
     except OSError:
         sock.close()
-        print(f"port {PHONE_PORT} is taken: another Rio is already serving the phone", flush=True)
+        print(f"port {PHONE_PORT} is taken: another RioFlow is already serving the phone", flush=True)
         return False
     srv = uvicorn.Server(uvicorn.Config(app, log_level="warning", access_log=False, log_config=None, proxy_headers=False,
                                         ssl_certfile=str(CERT), ssl_keyfile=str(CERT_KEY)))
@@ -106,7 +106,7 @@ def _adb(*args: str, timeout: int = 20) -> str:
     sdk = Path(os.environ.get("LOCALAPPDATA", "")) / "Android" / "Sdk" / "platform-tools" / "adb.exe"
     adb = shutil.which("adb") or (str(sdk) if sdk.exists() else None)
     if not adb:
-        raise RuntimeError("Rio needs Android's adb tool (platform-tools) on this PC to set up the phone.")
+        raise RuntimeError("RioFlow needs Android's adb tool (platform-tools) on this PC to set up the phone.")
     try:
         r = subprocess.run([adb, *args], capture_output=True, text=True, encoding="utf-8", errors="replace",
                            timeout=timeout, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -146,14 +146,14 @@ def connect(person: str = "") -> dict:
     apk = next((p for p in (config.BUNDLE / "phone" / "Rio.apk", config.PROJECT / "packaging" / "Output" / "Rio.apk")
                 if p.exists()), None)
     if not apk:
-        raise RuntimeError("This copy of Rio doesn't include the phone app.")
+        raise RuntimeError("This copy of RioFlow doesn't include the phone app.")
     found = re.findall(r"^(?!emulator-)(\S+)\s+(device|unauthorized)\b", _adb("devices"), re.M)
     ready = [serial for serial, state in found if state == "device"]
     if not ready:
         raise RuntimeError("Unlock the phone and tap Allow on its USB debugging message, then try again." if found else
                            "No phone found. Plug it in with a USB cable and turn on USB debugging.")
     if not serve():
-        raise RuntimeError("Another Rio on this PC is already serving the phone.")
+        raise RuntimeError("Another RioFlow on this PC is already serving the phone.")
     _adb("-s", ready[0], "install", "-r", str(apk), timeout=120)
     own = devices.add("Phone app", person) if person else key(create=True)
     _adb("-s", ready[0], "shell", "am", "start", "-n", f"{PACKAGE}/.MainActivity", "--es", "key", own,
@@ -170,21 +170,21 @@ def disconnect() -> dict:
     return {"ok": True}
 
 
-# ------------------------------------------------------------------ next to a Rio app that is already open
+# ------------------------------------------------------------------ next to a RioFlow app that is already open
 def main():
     from desktop.mcp import HUB
     from desktop.runtime import RUNTIME
     from desktop.skywave import SKY
     config.ATTACH = os.environ.get("RIO_ATTACH", "http://127.0.0.1:8095")
     config.BROWSER_PROFILE = config.HOME / "browser-profile-phone"     # the open app holds the usual one
-    SKY.unavailable = "Sky Wave can't be used from the phone yet: its stop shortcut only reaches the Rio app on the PC."
+    SKY.unavailable = "Sky Wave can't be used from the phone yet: its stop shortcut only reaches the RioFlow app on the PC."
     if not serve():
         sys.exit(1)
     RUNTIME.start()
     HUB.start_all()
     if "--connect" in sys.argv:
         connect()
-    print("Rio is serving the phone", flush=True)
+    print("RioFlow is serving the phone", flush=True)
     try:
         threading.Event().wait()
     finally:

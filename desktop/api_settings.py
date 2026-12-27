@@ -1,4 +1,4 @@
-"""The API of what the user sets up: Rio's own model, the phone, settings, model providers, memory, MCP servers."""
+"""The API of what the user sets up: RioFlow's own model, the phone, settings, model providers, memory, MCP servers."""
 from __future__ import annotations
 
 import asyncio
@@ -18,7 +18,7 @@ from desktop.runtime import RUNTIME
 routes = APIRouter()
 
 
-# =========================================================================== Rio's own model and the phone
+# =========================================================================== RioFlow's own model and the phone
 @routes.get("/api/runtime")
 def runtime_status():
     return RUNTIME.status
@@ -30,7 +30,7 @@ class ModelFile(BaseModel):
 
 @routes.post("/api/runtime/model")
 def runtime_model(body: ModelFile):
-    """Use a Rio GGUF the user already has instead of downloading it."""
+    """Use a RioFlow GGUF the user already has instead of downloading it."""
     p = Path(body.path)
     if p.suffix.lower() != ".gguf" or not p.is_file():
         raise HTTPException(400, "pick a .gguf model file")
@@ -76,18 +76,18 @@ def person_sign_in(body: dict = Body(...)):
     return {"key": devices.add(str(body.get("name", "")), who)}
 
 
-# =========================================================================== the people who use this Rio
+# =========================================================================== the people who use this RioFlow
 @routes.post("/api/people")
 def person_add(body: dict = Body(...)):
     person = people.add(body.get("name", ""), body.get("password"), body.get("online"))
     if not phone.serve():
-        raise RuntimeError("The account is made, but another Rio on this PC is already serving other devices.")
+        raise RuntimeError("The account is made, but another RioFlow on this PC is already serving other devices.")
     return person
 
 
 @routes.get("/api/people/address")
 def person_address():
-    """Where the others open Rio."""
+    """Where the others open RioFlow."""
     return {"port": phone.PHONE_PORT, **phone.addresses()}
 
 
@@ -130,9 +130,9 @@ def sign_out(request: Request):
 @routes.post("/api/devices/code")
 def device_code(request: Request):
     if request.state.phone:
-        raise ValueError("Make the code in Rio on the PC itself.")
+        raise ValueError("Make the code in RioFlow on the PC itself.")
     if not phone.serve():
-        raise RuntimeError("Another Rio on this PC is already serving other devices.")
+        raise RuntimeError("Another RioFlow on this PC is already serving other devices.")
     return {"code": devices.offer(), "minutes": devices.VALID // 60, "port": phone.PHONE_PORT, "check": phone.safety_code(), **phone.addresses()}
 
 
@@ -313,7 +313,7 @@ def get_context(pid: str, model: str = ""):
 @routes.post("/api/providers/{pid}/context")
 def set_context(pid: str, body: dict = Body(...)):
     if any(not run.done for run in engine.RUNS.values()):
-        raise ValueError("Rio is working on a reply. Wait for it to finish or stop it, then change the size.")
+        raise ValueError("RioFlow is working on a reply. Wait for it to finish or stop it, then change the size.")
     return providers.set_context(config.get_provider(pid), body.get("size"), str(body.get("model") or ""))
 
 
@@ -321,6 +321,11 @@ def set_context(pid: str, body: dict = Body(...)):
 @routes.get("/api/catalogue")
 def find_models(q: str = "", everyone: bool = False):
     return {"models": catalogue.search(q, everyone)}
+
+
+@routes.get("/api/catalogue/suggested")
+def suggested_models():
+    return {"models": catalogue.suggested(), "pc": catalogue.pc()}
 
 
 @routes.get("/api/catalogue/mine")
@@ -444,7 +449,7 @@ def mcp_cancel(name: str):
     return {"ok": True}
 
 
-# ---------------------------------------------------------------- the tools Rio made (programs: only the PC writes or tries them)
+# ---------------------------------------------------------------- the tools RioFlow made (programs: only the PC writes or tries them)
 def _tool_from(request: Request, body: dict) -> dict:
     if request.state.phone:
         raise ValueError("Tools can only be added or changed on the PC.")

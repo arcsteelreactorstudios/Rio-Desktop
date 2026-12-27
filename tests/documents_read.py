@@ -1,4 +1,4 @@
-"""Reading Word, Excel, PowerPoint and picture files, finding memories and chats, and Rio's own skills."""
+"""Reading Word, Excel, PowerPoint and picture files, finding memories and chats, and RioFlow's own skills."""
 import os
 import sys
 import zipfile
@@ -85,7 +85,7 @@ ok("OpenAI form: pictures follow the last result", [m["role"] for m in out] == [
    and out[5]["content"][1]["type"] == "image_url", [m["role"] for m in out])
 ok("without eyes: only text", all(isinstance(m["content"], str) for m in providers._openai_messages("s", msgs)))
 rio = tools.ToolContext(chats.new_chat(str(W), "rio", "rio", None, "code")["id"], str(W), lambda e: None)
-ok("Rio's own model says it can't see", "can't see" in tools.run(rio, "Read", {"file_path": "p.png"})[0])
+ok("RioFlow's own model says it can't see", "can't see" in tools.run(rio, "Read", {"file_path": "p.png"})[0])
 
 # memory and chats
 for f in ("The user keeps three goats", "The user likes tea", "The user is training for a marathon", "The user lives in Leeds"):
@@ -99,7 +99,7 @@ chats.save_chat(old)
 found = json.loads(tools.run(ctx, "recall_memory", {"query": "larch fence"})[0])
 ok("an older chat is found by its words", [c["title"] for c in found["chats"]] == ["Fence"], found)
 
-# Rio's own skills
+# RioFlow's own skills
 tools.run(ctx, "save_skill", {"name": "Weekly Report!", "description": "For the weekly\nreport", "instructions": "1. Open the file"})
 ok("skill saved and listed", skills.own()["weekly-report"]["about"] == "For the weekly report" and "weekly-report" in skills.every())
 ok("skill can be read", "1. Open the file" in tools.run(ctx, "Skill", {"name": "weekly-report"})[0])

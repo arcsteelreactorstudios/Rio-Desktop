@@ -11,7 +11,7 @@ async function refreshState() {
   if (!st) return;
   S.state = st;
   document.body.classList.toggle("member", isMember());
-  if (!S.draft.provider) Object.assign(S.draft, st.default_model);
+  if (!S.draft.model) Object.assign(S.draft, st.default_model);
   if (!S.draft.cwd) S.draft.cwd = st.settings.default_cwd;
   if (!S.draft.effort) S.draft.effort = st.settings.effort;
   const name = st.settings.user_name || "";
@@ -87,7 +87,7 @@ $("#search").addEventListener("input", () => {
 
 // ------------------------------------------------------------------ Chat / Code mode
 function askHint() {                                          // what the empty message box says
-  $("#input").placeholder = S.research ? (narrow.matches ? "What should Rio find out?" : "What should Rio find out? Add a screenshot to find a website…") : MODE_TEXT[S.mode].input.replace("Rio", S.state?.name || "Rio");
+  $("#input").placeholder = S.research ? (narrow.matches ? "What should RioFlow find out?" : "What should RioFlow find out? Add a screenshot to find a website…") : MODE_TEXT[S.mode].input.replace("RioFlow", S.state?.name || "RioFlow");
 }
 function applyMode(mode) {
   if (isMember()) mode = "chat";

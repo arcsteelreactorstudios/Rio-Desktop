@@ -1,6 +1,6 @@
-"""Rio's own browser: a real Microsoft Edge (headless, via Playwright) shown live in the app's browser pane.
+"""RioFlow's own browser: a real Microsoft Edge (headless, via Playwright) shown live in the app's browser pane.
 
-Both Rio and the user drive it. Rio uses the browser_* tools (navigate, read the page as a numbered list
+Both RioFlow and the user drive it. RioFlow uses the browser_* tools (navigate, read the page as a numbered list
 of elements, click and type by number); the user works on the live picture in the pane like in any
 browser: mouse, keyboard, tabs, Back and Forward, a right-click menu. Sign-ins persist in RIO_HOME/browser-profile. Playwright's sync API is not thread-safe, so one
 thread owns the browser and everything else sends it work through a queue.
@@ -17,7 +17,7 @@ from urllib.parse import quote_plus
 from desktop import config
 
 VIEW = {"width": 1280, "height": 800}                          # until the pane says how big it is
-USER_WAIT = 12                                                 # seconds the user's click waits while Rio uses the browser
+USER_WAIT = 12                                                 # seconds the user's click waits while RioFlow uses the browser
 # What is under the mouse, for the right-click menu and for dropdowns (their list isn't part of the page's picture).
 TYPING_JS = r"""() => {
   let e = document.activeElement;

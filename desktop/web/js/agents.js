@@ -9,7 +9,7 @@ function leaveAgents() { agents.on = false; $(".main").classList.remove("agents-
 function openAgents() {
   if (agents.on) { if (narrow.matches) showSide(false); return; }
   const from = S.chat?.id || "";
-  goHome();                                                  // the chat is left like any other: its draft stays, Rio works on
+  goHome();                                                  // the chat is left like any other: its draft stays, RioFlow works on
   if (narrow.matches) closePane();
   Object.assign(agents, { on: true, from, drawn: "" });
   $(".main").classList.add("agents-on"); $("#agents").classList.remove("hidden"); $("#openAgents").classList.add("on");

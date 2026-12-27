@@ -70,7 +70,7 @@ def get_chat(request: Request, cid: str, last: int = 0):
                    "said": engine.said(cid)}
     chat["earlier"] = cut
     if request.state.who:
-        chat["cwd"] = ""                                     # where Rio keeps its files is the admin's business
+        chat["cwd"] = ""                                     # where RioFlow keeps its files is the admin's business
     return chat
 
 
@@ -97,7 +97,7 @@ def chat_context(cid: str):
 
 @routes.post("/api/chats/{cid}/open")
 def open_output(cid: str, body: dict = Body(...)):
-    """Open (or show in Explorer) a file Rio made in this chat. Only those files: not any path."""
+    """Open (or show in Explorer) a file RioFlow made in this chat. Only those files: not any path."""
     path = body.get("path", "")
     if path not in chats.outputs(chats.load_chat(cid)):
         raise KeyError(path)
@@ -112,7 +112,7 @@ def open_output(cid: str, body: dict = Body(...)):
 @routes.post("/api/chats/{cid}/undo")
 def undo_change(cid: str, body: dict = Body(...)):
     if engine.is_active(cid):
-        raise RuntimeError("Rio is working in this chat. Stop it first.")
+        raise RuntimeError("RioFlow is working in this chat. Stop it first.")
     return undo.back(cid, str(body.get("path", "")), body.get("anyway") is True)
 
 

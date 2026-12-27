@@ -1,7 +1,7 @@
 """MCP servers that are reached over the web (streamable HTTP), and signing in to them.
 
-Signing in is the standard browser one (OAuth 2.1 with PKCE): Rio asks the service how to sign in, introduces itself,
-opens the user's own browser on the service's page and waits on this PC for the answer. Rio never sees the password.
+Signing in is the standard browser one (OAuth 2.1 with PKCE): RioFlow asks the service how to sign in, introduces itself,
+opens the user's own browser on the service's page and waits on this PC for the answer. RioFlow never sees the password.
 What it gets is kept in Windows Credential Manager.
 """
 from __future__ import annotations
@@ -68,7 +68,7 @@ class HTTPServer:
     def _post(self, msg: dict, timeout: float | None = None):
         for again in (False, True):
             token = access_token(self.name, self.url, renew=again)
-            headers = {"Accept": "application/json, text/event-stream", "User-Agent": "Rio", **self.extra}
+            headers = {"Accept": "application/json, text/event-stream", "User-Agent": "RioFlow", **self.extra}
             if token:
                 headers["Authorization"] = f"Bearer {token}"
             if self.session:
@@ -188,7 +188,7 @@ def _get(url: str) -> dict:
 
 def _discover(url: str) -> tuple[dict, str, str]:
     """(the sign-in service's own description, what to ask access for, which rights)."""
-    r = requests.post(url, headers={"Accept": "application/json, text/event-stream", "User-Agent": "Rio"}, timeout=15, json={
+    r = requests.post(url, headers={"Accept": "application/json, text/event-stream", "User-Agent": "RioFlow"}, timeout=15, json={
         "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "protocolVersion": PROTOCOL, "capabilities": {}, "clientInfo": {"name": "rio", "version": config.VERSION}}})
     says = r.headers.get("WWW-Authenticate", "")
@@ -208,7 +208,7 @@ def _discover(url: str) -> tuple[dict, str, str]:
         if service.get("authorization_endpoint") and service.get("token_endpoint"):
             break
     else:
-        raise RuntimeError("This service doesn't offer a sign-in that Rio can use.")
+        raise RuntimeError("This service doesn't offer a sign-in that RioFlow can use.")
     for k in ("authorization_endpoint", "token_endpoint", "registration_endpoint"):
         if service.get(k):
             check_url(service[k])
@@ -220,14 +220,14 @@ def _discover(url: str) -> tuple[dict, str, str]:
 
 def _register(service: dict, back: str) -> dict:
     if not service.get("registration_endpoint"):
-        raise RuntimeError("This service only lets apps in that it has approved itself, and Rio isn't one of them.")
+        raise RuntimeError("This service only lets apps in that it has approved itself, and RioFlow isn't one of them.")
     ways = service.get("token_endpoint_auth_methods_supported") or ["none"]
     r = requests.post(service["registration_endpoint"], timeout=20, headers={"Accept": "application/json"}, json={
-        "client_name": "Rio", "redirect_uris": [back], "grant_types": ["authorization_code", "refresh_token"],
+        "client_name": "RioFlow", "redirect_uris": [back], "grant_types": ["authorization_code", "refresh_token"],
         "response_types": ["code"], "token_endpoint_auth_method": "none" if "none" in ways else "client_secret_post"})
     got = r.json() if r.ok else {}
     if not got.get("client_id"):
-        raise RuntimeError(f"This service didn't accept Rio as an app ({r.status_code}).")
+        raise RuntimeError(f"This service didn't accept RioFlow as an app ({r.status_code}).")
     return got
 
 
@@ -247,8 +247,8 @@ def sign_in(name: str, url: str, cancel: threading.Event, open_page=None):
             if ours and not done.is_set():
                 answer.update(q)
             good = ours and "code" in q
-            text = f"{name} is connected. You can close this page and go back to Rio." if good else "This sign-in didn't work. Go back to Rio and try again."
-            page = f"<!doctype html><meta charset=utf-8><title>Rio</title><body style='font:18px system-ui;padding:60px;text-align:center'>{html.escape(text)}".encode()
+            text = f"{name} is connected. You can close this page and go back to RioFlow." if good else "This sign-in didn't work. Go back to RioFlow and try again."
+            page = f"<!doctype html><meta charset=utf-8><title>RioFlow</title><body style='font:18px system-ui;padding:60px;text-align:center'>{html.escape(text)}".encode()
             self.send_response(200 if good else 400)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(page)))
@@ -278,7 +278,7 @@ def sign_in(name: str, url: str, cancel: threading.Event, open_page=None):
             if time.time() > end:
                 raise RuntimeError("Nobody finished the sign-in page. Try again.")
         if answer.get("iss") and service.get("issuer") and answer["iss"] != service["issuer"]:
-            raise RuntimeError("The answer came from another service, so Rio ignored it.")
+            raise RuntimeError("The answer came from another service, so RioFlow ignored it.")
         if "code" not in answer:
             raise RuntimeError(f"The service said no: {answer.get('error_description') or answer.get('error') or 'no reason given'}"[:200])
         base = {"url": url, "resource": resource, "token_endpoint": service["token_endpoint"], "client_id": app["client_id"],

@@ -32,7 +32,7 @@ import android.window.OnBackInvokedDispatcher;
 import java.security.cert.X509Certificate;
 import java.util.regex.Pattern;
 
-/** Rio's own interface, served by Rio on the PC over the home Wi-Fi, or Tailscale elsewhere (see desktop/phone.py). */
+/** RioFlow's own interface, served by RioFlow on the PC over the home Wi-Fi, or Tailscale elsewhere (see desktop/phone.py). */
 public class MainActivity extends Activity {
     private static final int PICK_FILES = 1, ASK_MESSAGES = 2, ASK_MICROPHONE = 3;
     private Link link;
@@ -86,7 +86,7 @@ public class MainActivity extends Activity {
                     handler.proceed();
                 } else {
                     handler.cancel();
-                    message("This isn't your PC", "Something else answered at your PC's address, so Rio didn't connect. If you reinstalled Rio, connect the phone again.");
+                    message("This isn't your PC", "Something else answered at your PC's address, so RioFlow didn't connect. If you reinstalled RioFlow, connect the phone again.");
                 }
             }
 
@@ -98,7 +98,7 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {              // also shows the page's confirm and prompt boxes
-            /** Voice mode: only Rio's own page, and only the microphone. */
+            /** Voice mode: only RioFlow's own page, and only the microphone. */
             @Override
             public void onPermissionRequest(PermissionRequest r) {
                 String[] wants = r.getResources();
@@ -146,7 +146,7 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    /** What the page may tell the app. Only Rio's own page and the messages below are ever shown in this WebView. */
+    /** What the page may tell the app. Only RioFlow's own page and the messages below are ever shown in this WebView. */
     private class Bridge {
         @JavascriptInterface
         public void hosts(String list) {
@@ -209,7 +209,7 @@ public class MainActivity extends Activity {
         return "https://" + host + ":" + Link.PORT + "/";
     }
 
-    /** Rio on the PC opens the app with these when the user connects the phone. Another PC needs the user's yes. */
+    /** RioFlow on the PC opens the app with these when the user connects the phone. Another PC needs the user's yes. */
     private void takeLink(Intent intent) {
         String key = intent.getStringExtra("key"), host = intent.getStringExtra("host"), pin = intent.getStringExtra("pin");
         if (key == null || host == null || pin == null || !key.matches("[A-Za-z0-9_-]{43}")
@@ -219,26 +219,26 @@ public class MainActivity extends Activity {
             load();
         };
         if (saved("pin").isEmpty() || (saved("pin").equals(pin) && saved("key").equals(key))) save.run();
-        else new AlertDialog.Builder(this).setTitle("Connect to a different Rio?")
+        else new AlertDialog.Builder(this).setTitle("Connect to a different RioFlow?")
             .setMessage("Only continue if you just pressed Connect phone on your PC (" + host + ").")
             .setPositiveButton("Connect", (d, w) -> save.run()).setNegativeButton("Cancel", null).show();
     }
 
     private void load() {
         if (saved("key").isEmpty()) {
-            message("Connect Rio", "In Rio on your PC, open Settings, then Advanced, and press Connect phone.");
+            message("Connect RioFlow", "In RioFlow on your PC, open Settings, then Advanced, and press Connect phone.");
             return;
         }
         find(true);
     }
 
     /**
-     * Look for the PC, and open Rio there. It keeps looking while the app is open, so a short gap mends itself.
+     * Look for the PC, and open RioFlow there. It keeps looking while the app is open, so a short gap mends itself.
      * After a change of network (always = false) an open page stays: it says itself that the PC isn't answering.
      */
     private void find(boolean always) {
         int mine = ++attempt;
-        if (always) message("Connecting…", "Looking for Rio on your PC.");
+        if (always) message("Connecting…", "Looking for RioFlow on your PC.");
         new Thread(() -> {
             for (int misses = 1; mine == attempt; misses++) {
                 String found = link.reachable();
@@ -263,12 +263,12 @@ public class MainActivity extends Activity {
     }
 
     private void unreachable() {
-        message("Can't reach Rio", saved("hosts").contains(",100.") || saved("hosts").startsWith("100.")
-            ? "Still trying. Check that the PC is on and awake with Rio running. Away from home, Tailscale must be connected on this phone and on the PC."
-            : "Still trying. Check that the PC is on and awake with Rio running, and that this phone is on the same Wi-Fi. To use Rio from other networks, set up Tailscale: see Settings, Advanced in Rio on the PC.");
+        message("Can't reach RioFlow", saved("hosts").contains(",100.") || saved("hosts").startsWith("100.")
+            ? "Still trying. Check that the PC is on and awake with RioFlow running. Away from home, Tailscale must be connected on this phone and on the PC."
+            : "Still trying. Check that the PC is on and awake with RioFlow running, and that this phone is on the same Wi-Fi. To use RioFlow from other networks, set up Tailscale: see Settings, Advanced in RioFlow on the PC.");
     }
 
-    /** Rio is connected: let it send messages. Android asks the user the first time. */
+    /** RioFlow is connected: let it send messages. Android asks the user the first time. */
     private void messages() {
         if (Build.VERSION.SDK_INT >= 33 && !NoticeService.allowed(this) && saved("asked").isEmpty()) {
             link.edit().putString("asked", "yes").apply();

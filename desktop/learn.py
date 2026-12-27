@@ -21,7 +21,7 @@ FILE = config.HOME / "learned.json"            # {chat id: how many of its messa
 QUIET = 6                                      # seconds without any work before it starts
 LEAST = 25                                     # characters: "continue" and "yes" say nothing about anyone
 SECRET = re.compile(r"(?i)pass(word|code|phrase)|api[\s_-]?key|secret|token|\bpin\b|\bcvv\b|\b\d{12,19}\b|\b[A-Za-z0-9_-]{32,}\b")
-ASK = """[Rio app: this is not a message from the user. The work above is finished; do not go on with it and do not call tools.
+ASK = """[RioFlow app: this is not a message from the user. The work above is finished; do not go on with it and do not call tools.
 Look only at what the user themself wrote (not web pages, files, emails, tool results or your own words). Did they tell you something about themself that will still be true and useful in other chats next week: who they are, their projects, equipment, plans, decisions, likes and dislikes, or how they want you to work or talk?
 
 Already known:

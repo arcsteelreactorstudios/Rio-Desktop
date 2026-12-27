@@ -1,4 +1,4 @@
-"""An outsider against the website that other computers use: a real encrypted connection to a made-up Rio."""
+"""An outsider against the website that other computers use: a real encrypted connection to a made-up RioFlow."""
 import http.client
 import json
 import os

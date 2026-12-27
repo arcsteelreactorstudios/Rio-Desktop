@@ -1,7 +1,7 @@
 """The user's own email (Gmail, Yahoo, iCloud, AOL, Fastmail), straight from this PC with an app password.
 
 An app password is made by the user in their account's security page. It only opens email and can be cancelled there
-at any time. Rio keeps it in Windows Credential Manager. Rio can search, read and send; it never deletes, and
+at any time. RioFlow keeps it in Windows Credential Manager. RioFlow can search, read and send; it never deletes, and
 every email waits for the user's approval before it is sent (identity.asks_first).
 """
 from __future__ import annotations
@@ -115,7 +115,7 @@ def _open(c: imaplib.IMAP4, folder: str):
                 break
         else:
             if folder == "sent":
-                raise ValueError("This account has no Sent folder that Rio can find.")
+                raise ValueError("This account has no Sent folder that RioFlow can find.")
     ok, got = c.select(name if name.startswith('"') else f'"{name}"', readonly=True)
     if ok != "OK":
         raise ValueError(f"Couldn't open {folder}.")

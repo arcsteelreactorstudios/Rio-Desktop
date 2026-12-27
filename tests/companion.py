@@ -1,5 +1,5 @@
-"""Rio Companion, the real program (build it first: packaging/companion/build.py), against a made-up Rio with its own certificate."""
-import os
+"""RioFlow Companion, the real program (build it first: packaging/companion/build.py), against a made-up RioFlow with its own certificate."""
+import atexit, os
 import subprocess
 import sys
 import threading
@@ -7,9 +7,9 @@ import time
 from pathlib import Path
 
 H, O = Path(sys.argv[1]), sys.argv[2]
-EXE = Path("packaging/dist/Companion/Rio Companion.exe").resolve()
+EXE = Path("packaging/dist/Companion/RioFlow Companion.exe").resolve()
 if not EXE.exists():
-    print("skipped: Rio Companion isn't built")
+    print("skipped: RioFlow Companion isn't built")
     sys.exit()
 REAL = dict(os.environ)
 os.environ.update(RIO_HOME=str(H / "rio"), USERPROFILE=str(H), APPDATA=str(H / "roaming"))
@@ -49,6 +49,7 @@ debug = 20000 + os.getpid() % 20000
 
 
 opened = []
+atexit.register(lambda: [p.kill() for p in opened if p.poll() is None])     # also when a check fails
 
 
 def start():
@@ -56,7 +57,7 @@ def start():
     opened.append(p)
     end = time.time() + 20
     while time.time() < end:                                   # found too early, the window has nothing in it yet
-        w = ui.WindowControl(searchDepth=1, ProcessId=p.pid, Name="Rio Companion")
+        w = ui.WindowControl(searchDepth=1, ProcessId=p.pid, Name="RioFlow Companion")
         if w.Exists(1) and w.PaneControl(searchDepth=1).Exists(1):
             return p, w
     raise AssertionError("no window")
@@ -101,7 +102,7 @@ def page(p):
 with sync_playwright() as p:
     os.environ.update({k: REAL[k] for k in ("USERPROFILE", "APPDATA")})
     g = page(p)
-    ok("Rio's page opens without a warning", bool(g) and g.locator(".sign-in").wait_for(timeout=15000) is None)
+    ok("RioFlow's page opens without a warning", bool(g) and g.locator(".sign-in").wait_for(timeout=15000) is None)
     g.locator("button", has_text="use a code").click()
     g.fill("input[autocomplete=one-time-code]", shown["code"]); g.locator(".sign-in .primary").click()
     g.wait_for_function("window.S === undefined ? typeof S !== 'undefined' && S.state : S.state", timeout=15000)

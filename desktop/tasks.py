@@ -1,7 +1,7 @@
-"""Jobs the user planned: Rio starts them by itself at their time, once or again and again.
+"""Jobs the user planned: RioFlow starts them by itself at their time, once or again and again.
 
 A task writes its instructions into a chat of its own, so each time can build on the last one. It runs with the same
-permissions as any other chat. Rio has to be running (in the background is enough); what was missed while it was closed
+permissions as any other chat. RioFlow has to be running (in the background is enough); what was missed while it was closed
 is done once when it opens again. They are kept in RIO_HOME/tasks.json.
 """
 from __future__ import annotations
@@ -52,7 +52,7 @@ def _clean(spec: dict) -> dict:
     """Check what the user or the model asked for; a ValueError says what is wrong."""
     title, prompt = " ".join(str(spec.get("title") or "").split())[:80], str(spec.get("prompt") or "").strip()[:20000]
     if not title or not prompt:
-        raise ValueError("A task needs a name and what Rio should do.")
+        raise ValueError("A task needs a name and what RioFlow should do.")
     repeat = spec.get("repeat") or "once"
     if repeat not in REPEATS:
         raise ValueError(f"repeat must be one of {', '.join(REPEATS)}")
@@ -135,7 +135,7 @@ def put(spec: dict, tid: str = "") -> dict:
                  next=following(clean, time.time()))
     if tid:
         if any(t["id"] == tid and t.get("wake") for t in load()):
-            raise ValueError("This is Rio's own wake-up. You can delete it, but not change it.")
+            raise ValueError("This is RioFlow's own wake-up. You can delete it, but not change it.")
         return public(_change(tid, **clean))
     with _lock:
         task = {"id": uuid.uuid4().hex[:10], "mode": "code", "cwd": "", "provider": "", "model": "", "chat": "", "last": 0, **clean}
@@ -154,7 +154,7 @@ def switch(tid: str, on: bool) -> dict:
 
 
 def wake_me(chat: dict, minutes: float, note: str) -> dict:
-    """Rio asks to go on by itself in this chat later. One per chat: a new one replaces the old one."""
+    """RioFlow asks to go on by itself in this chat later. One per chat: a new one replaces the old one."""
     note, minutes = str(note).strip()[:4000], float(minutes)
     if not note or not 1 <= minutes <= 10080:
         raise ValueError("wake_me needs a note, and minutes between 1 and 10080 (7 days)")
@@ -215,7 +215,7 @@ def look(now: float):
             continue
         if task.get("wake"):
             delete(task["id"])
-            engine.wake(task["chat"], "wake", task["id"], "Rio woke itself up", task["prompt"])
+            engine.wake(task["chat"], "wake", task["id"], "RioFlow woke itself up", task["prompt"])
             continue
         due = following(task, now)
         try:

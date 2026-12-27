@@ -1,10 +1,10 @@
-"""The people who use this Rio. The PC's owner is the admin and needs no entry here: Rio's own window, the owner's phone
+"""The people who use this RioFlow. The PC's owner is the admin and needs no entry here: RioFlow's own window, the owner's phone
 and the devices that signed in with a code belong to them, and their data stays where it always was. Everyone else gets
 an account: a name and a password, chats and a memory of their own, and nothing of anyone else's.
 
-Whose something is, is written as a person's id, or "" for the admin. Rio's tools run on the PC as its Windows user, so
+Whose something is, is written as a person's id, or "" for the admin. RioFlow's tools run on the PC as its Windows user, so
 the others only get tools that can't reach the PC (tools.MEMBER_TOOLS) and only the requests in MAY; every other
-request is refused, also ones that are added to Rio later. RIO_HOME/people.json holds the names and scrypt hashes.
+request is refused, also ones that are added to RioFlow later. RIO_HOME/people.json holds the names and scrypt hashes.
 """
 from __future__ import annotations
 
@@ -200,4 +200,4 @@ def check_model(who: str, provider_id: str):
 
 def default_model(who: str) -> dict:
     pick = config.default_model()
-    return pick if may_use(who, config.get_provider(pick["provider"])) else {"provider": config.RIO_PROVIDER_ID, "model": "rio"}
+    return pick if may_use(who, config.get_provider(pick["provider"])) else config.local_default()

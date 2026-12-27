@@ -22,6 +22,7 @@ from desktop import chats, config, engine, learn, people, providers, research, s
 from desktop.mcp import HUB
 
 HUB.start_all = lambda: None
+config.RIO_FILE.touch()                        # someone who has Rio 9B from an older version
 providers.RUNTIME.start = providers.RUNTIME.ensure = lambda *a, **k: None
 W = H / "work"; W.mkdir()
 config.update(introduction="done", learn=False, permission_mode="auto", mode="code", default_cwd=str(W), use_claude_desktop_mcp=False)
@@ -115,7 +116,7 @@ def slow(*a):
 
 providers.stream_turn = slow
 c.post(f"/api/chats/{cid}/send", json={"text": "wait"}); until(lambda: engine.is_active(cid))
-ok("not while Rio works", go(t5, "both").status_code == 409 and A.read_text() == "n5")
+ok("not while RioFlow works", go(t5, "both").status_code == 409 and A.read_text() == "n5")
 hold.set(); until(lambda: not engine.is_active(cid)); providers.stream_turn = fake
 hc = chats.new_chat(str(W), "rio", "rio"); hc["helper_of"] = cid; chats.save_chat(hc)
 t6 = talk("helpers", "ok")

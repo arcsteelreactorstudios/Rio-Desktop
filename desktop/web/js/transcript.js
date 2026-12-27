@@ -6,9 +6,9 @@ function userBubble(text, images, ts) {
   const shown = shownText(text);
   $("#transcript").append(el("div", { class: "msg-user" }, pictures(images), shown && el("div", { class: "bubble" }, shown), shown && copyButton(() => shown), ts && rewindButton(ts)));
 }
-function peerBubble(from, text) {                             // a message Rio sent from another chat, or the app itself
+function peerBubble(from, text) {                             // a message RioFlow sent from another chat, or the app itself
   if (from.kind) {
-    const head = { task: ["i-clock", `Scheduled task “${from.title}”`], wake: ["i-clock", "Rio woke itself up"], helper: ["rio-logo", `Helper: ${from.title}`], helper_done: ["rio-logo", `Report from the helper “${from.title}”`], command: ["i-term", `${/^Ended/.test(text) ? "Command ended" : "News from a command"}: ${from.title}`] }[from.kind];
+    const head = { task: ["i-clock", `Scheduled task “${from.title}”`], wake: ["i-clock", "RioFlow woke itself up"], helper: ["rio-logo", `Helper: ${from.title}`], helper_done: ["rio-logo", `Report from the helper “${from.title}”`], command: ["i-term", `${/^Ended/.test(text) ? "Command ended" : "News from a command"}: ${from.title}`] }[from.kind];
     $("#transcript").append(el("div", { class: "msg-peer" }, el("div", { class: "peer-head" }, icon(head[0], "ic sm"), head[1]), from.kind === "helper_done" ? el("details", {}, el("summary", {}, "Show the report"), el("div", { class: "md", html: md(text) })) : el("div", { class: "peer-text" }, text)));
     return;
   }
@@ -289,7 +289,7 @@ function renderPlan(todos) {
 
 // ------------------------------------------------------------------ approvals
 function approvalTitle(ev, c) {
-  if (ev.skywave) return "Let Rio control your PC with Sky Wave?";
+  if (ev.skywave) return "Let RioFlow control your PC with Sky Wave?";
   if (ev.codemode) return "Switch to Code mode for this?";
   const a = c?.args || {}, f = base(a.file_path || "");
   const what = {
@@ -298,7 +298,7 @@ function approvalTitle(ev, c) {
     save_memory: "remember this", forget_memory: "forget this", launch_app: `open ${a.app || "an app"}`, message_chat: "send a message to another chat", email_send: "send this email", schedule_task: "do this by itself later", delete_task: "delete this scheduled task", save_skill: "save this skill", save_tool: "test this tool and keep it", own_tool: `use its own tool “${a.tool}”`, web_search: "search the web",
     WebFetch: "read this web page", browser_navigate: "open this page", browser_click: "click in the browser", browser_type: "type in the browser",
   }[ev.name];
-  return `Allow Rio to ${what || "use " + labelOf(ev.name)}?` + (ev.who ? ` (sub-agent “${ev.who}”)` : "");
+  return `Allow RioFlow to ${what || "use " + labelOf(ev.name)}?` + (ev.who ? ` (sub-agent “${ev.who}”)` : "");
 }
 function codeView(ev) {
   const rows = [];
@@ -321,9 +321,9 @@ function approvalCard(ev) {
   const a = c?.args || {};
   const parts = [el("div", { class: "ap-title" }, approvalTitle(ev, c))];
   if (ev.warning) parts.push(el("div", { class: "ap-warn" }, icon("i-shield", "ic sm"), el("span", {}, ev.warning)));
-  else if (ev.codemode) parts.push(el("div", { class: "ap-hint" }, "Rio will open a Code chat and start on this brief. You can edit or stop it there."));
+  else if (ev.codemode) parts.push(el("div", { class: "ap-hint" }, "RioFlow will open a Code chat and start on this brief. You can edit or stop it there."));
   else if (ev.must) parts.push(el("div", { class: "ap-hint" }, ev.must));
-  else if (!ev.skywave) parts.push(el("div", { class: "ap-hint" }, `“Always allow” stops Rio asking before ${labelOf(ev.name)} in every chat.`));
+  else if (!ev.skywave) parts.push(el("div", { class: "ap-hint" }, `“Always allow” stops RioFlow asking before ${labelOf(ev.name)} in every chat.`));
   if (a.file_path) {
     const full = /^([a-z]:|[\\/])/i.test(a.file_path) ? a.file_path : `${S.chat.cwd.replace(/[\\/]+$/, "")}\\${a.file_path}`;
     const b = base(full);
@@ -353,6 +353,6 @@ function approvalResolved(ev) {
   const box = $(`.approval[data-aid="${ev.approval_id}"]`); if (!box) return;
   const c = S.cards[box._call];
   if (box._question) { box.remove(); delete S.picks[ev.approval_id]; if (c) setState(c, "running"); return; }
-  if (ev.decision === "deny") box.replaceWith(el("div", { class: "notice" }, `Denied: ${box._title.replace(/^Allow Rio to |\?.*$/g, "")}`));
+  if (ev.decision === "deny") box.replaceWith(el("div", { class: "notice" }, `Denied: ${box._title.replace(/^Allow (?:RioFlow|Rio) to |\?.*$/g, "")}`));
   else { box.remove(); if (c) setState(c, "running"); }
 }

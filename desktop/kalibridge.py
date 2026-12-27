@@ -1,11 +1,11 @@
-"""KaliBridge in Rio: an optional Kali Linux computer, in Docker, that Rio uses through MCP.
+"""KaliBridge in RioFlow: an optional Kali Linux computer, in Docker, that RioFlow uses through MCP.
 
-KaliBridge itself ships unchanged in the bundle's kalibridge/ folder. Rio only runs its own scripts (install.ps1,
+KaliBridge itself ships unchanged in the bundle's kalibridge/ folder. RioFlow only runs its own scripts (install.ps1,
 start.ps1, stop.ps1), which start Docker Desktop, make the access token and check that MCP answers, and then
-connects to it as an MCP server. A KaliBridge that is already on this PC is used where it is; otherwise Rio sets
+connects to it as an MCP server. A KaliBridge that is already on this PC is used where it is; otherwise RioFlow sets
 up a copy in RIO_HOME/kalibridge, with container names of its own so that the two can never replace each other.
 
-The model's calls to it go through call(): when KaliBridge is off, Rio turns it on first.
+The model's calls to it go through call(): when KaliBridge is off, RioFlow turns it on first.
 """
 from __future__ import annotations
 
@@ -95,7 +95,7 @@ def _free_port(first: int = 8765) -> int:
 class KaliBridge:
     def __init__(self):
         self.lock = threading.Lock()
-        self.busy = ""                        # what Rio is doing now: "start" or "stop"
+        self.busy = ""                        # what RioFlow is doing now: "start" or "stop"
         self.step = self.error = ""
         self.log: deque = deque(maxlen=60)
         self.proc: subprocess.Popen | None = None
@@ -104,7 +104,7 @@ class KaliBridge:
 
     # ------------------------------------------------------------ which KaliBridge
     def _entry(self, name: str) -> str:
-        """The MCP server in Rio's list that connects to this KaliBridge."""
+        """The MCP server in RioFlow's list that connects to this KaliBridge."""
         for server, spec in HUB.specs().items():
             args = spec.get("args", [])
             if f"{name}-server" in args and "app.main" in args:
@@ -112,7 +112,7 @@ class KaliBridge:
         return ""
 
     def _known(self) -> tuple[str, Path | None]:
-        """(container name, folder) of the KaliBridge Rio uses, as far as can be told without Docker."""
+        """(container name, folder) of the KaliBridge RioFlow uses, as far as can be told without Docker."""
         if (OWN / ".env").is_file():
             return OWN_NAME, OWN
         saved = config.load()["kalibridge_dir"]
@@ -170,7 +170,7 @@ class KaliBridge:
         self._run(["-Command", f". '{common}'; Start-DockerEngine"], "Starting Docker")
 
     def _existing(self) -> Path | None:
-        """The folder of a KaliBridge that was set up outside Rio, from its container."""
+        """The folder of a KaliBridge that was set up outside RioFlow, from its container."""
         raw = self._docker("inspect", f"{USUAL_NAME}-server", "--format", "{{json .Config.Labels}}")
         folder = json.loads(raw).get("com.docker.compose.project.working_dir", "") if raw else ""
         return Path(folder) if folder and _is_kalibridge(Path(folder)) else None
@@ -181,7 +181,7 @@ class KaliBridge:
 
     # ------------------------------------------------------------ actions
     def _prepare(self, size: str):
-        """Rio's own copy: KaliBridge's files, and settings that keep it apart from any other."""
+        """RioFlow's own copy: KaliBridge's files, and settings that keep it apart from any other."""
         shutil.copytree(PACKAGE, OWN, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
         for d in ("workspace", "data", "logs"):
             (OWN / d).mkdir(exist_ok=True)
@@ -191,7 +191,7 @@ class KaliBridge:
         text = (OWN / ".env.example").read_text(encoding="utf-8")
         for key, value in (("KALI_METAPACKAGE", SIZES[size]), ("KALIBRIDGE_PORT", _free_port())):
             text = re.sub(rf"(?m)^{key}=.*$", f"{key}={value}", text)
-        text += f"\n# Set by Rio.\nKALIBRIDGE_NAME={OWN_NAME}\nKALI_IMAGE={OWN_NAME}-kali:latest\n"
+        text += f"\n# Set by RioFlow.\nKALIBRIDGE_NAME={OWN_NAME}\nKALI_IMAGE={OWN_NAME}-kali:latest\n"
         env.write_text(text, encoding="utf-8", newline="\n")          # install.ps1 fills in the token
 
     def _start(self, size: str):
@@ -210,12 +210,12 @@ class KaliBridge:
             else:
                 raise RuntimeError("KaliBridge is not set up on this PC yet.")
         if folder == OWN and (not MARKER.exists() or MARKER.read_text() != _package_version()):
-            self._prepare(size or "small")    # first setup, or Rio was updated with a newer KaliBridge
+            self._prepare(size or "small")    # first setup, or RioFlow was updated with a newer KaliBridge
             self._script(OWN, "install.ps1")
             MARKER.write_text(_package_version())
         if not self._healthy(name):
             self._script(folder, "start.ps1")
-        self.step = "Connecting Rio"
+        self.step = "Connecting RioFlow"
         if not self._connected(name):
             server = self._entry(name)
             if server:
@@ -332,7 +332,7 @@ class KaliBridge:
             pass
 
     def open_dashboard(self):
-        """In the browser on this PC, signed in. The token goes only to that browser, never to Rio's window or phone."""
+        """In the browser on this PC, signed in. The token goes only to that browser, never to RioFlow's window or phone."""
         _, folder = self._located()
         env = dict(re.findall(r"(?m)^\s*([A-Z_]+)\s*=\s*(.*?)\s*$", (folder / ".env").read_text(encoding="utf-8")))
         webbrowser.open(f"http://127.0.0.1:{env.get('KALIBRIDGE_PORT') or 8765}/#token={env.get('KALIBRIDGE_TOKEN', '')}")

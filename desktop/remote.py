@@ -1,6 +1,6 @@
 """Remote control: the user sees and drives this PC's screen from the phone app.
 
-Only the user does this, never the model (Rio's own way is Sky Wave). It needs the phone's key, the "Remote control"
+Only the user does this, never the model (RioFlow's own way is Sky Wave). It needs the phone's key, the "Remote control"
 setting, and to be started on the phone; Ctrl+Alt+X on the PC, or a minute without the phone watching, stops it.
 """
 from __future__ import annotations
@@ -36,7 +36,7 @@ class Remote:
 
     def start(self):
         if not config.load()["remote_control"]:
-            raise RuntimeError("Remote control is switched off in Rio's settings on the PC.")
+            raise RuntimeError("Remote control is switched off in RioFlow's settings on the PC.")
         self.on, self.seen = True, time.time()
         threading.Thread(target=self._timeout, daemon=True, name="remote-timeout").start()
 

@@ -1,24 +1,24 @@
-# Rio Desktop
+# RioFlow
 
 An AI assistant for Windows that runs on your own PC. It chats, writes and runs code, uses a browser, researches the web and
-can be used from your phone. It comes with its own model, and works with other local models or your own API keys too.
+can be used from your phone. You choose the AI model: a free one from Hugging Face, another local one, or a service you have an API key for.
 
-*Made by Arcsteel Reactor Studios.*
+*Made by Arcsteel Reactor Studios.* *It was called Rio before version 1.0.35. Some file and folder names still say Rio, so that updates keep working.*
 
-![Rio Desktop](docs/screenshot.png)
+![RioFlow](docs/screenshot.png)
 
 ## What it does
 
-- **Chat and Code modes.** In Code mode Rio reads and edits files, runs commands, keeps a task list and starts helpers that work side by side.
-- **Any model.** Rio-9B runs locally with llama.cpp. You can also download models from a catalogue, connect Ollama, LM Studio or another
+- **Chat and Code modes.** In Code mode RioFlow reads and edits files, runs commands, keeps a task list and starts helpers that work side by side.
+- **Any model.** Choose one from Hugging Face when RioFlow first opens; it runs on your PC with llama.cpp. You can also connect Ollama, LM Studio or another
   OpenAI-compatible server, or use keys for OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral, DeepSeek or xAI.
-- **Deep research.** Many searches at once, pages compared, sources linked. Add a screenshot of a website and Rio looks for the site it shows.
-- **Rewind.** Go back to any of your messages: the conversation, the files Rio changed with its own file tools, or both.
-- **Browser and desktop control.** A browser pane that you and Rio share, and Sky Wave, which lets Rio use the PC's screen after you allow it.
-- **Tools.** MCP servers, email, skills, scheduled tasks and tools that Rio makes for itself.
+- **Deep research.** Many searches at once, pages compared, sources linked. Add a screenshot of a website and RioFlow looks for the site it shows.
+- **Rewind.** Go back to any of your messages: the conversation, the files RioFlow changed with its own file tools, or both.
+- **Browser and desktop control.** A browser pane that you and RioFlow share, and Sky Wave, which lets RioFlow use the PC's screen after you allow it.
+- **Tools.** MCP servers, email, skills, scheduled tasks and tools that RioFlow makes for itself.
 - **Memory and voice.** It remembers things between chats, and can talk with you using voices that run on the PC.
-- **Phone and laptop.** An Android app, Rio Companion for Windows laptops and a web page show the same chats. Other people can have their own account on your PC.
-- **KaliBridge** (optional). A Kali Linux computer in Docker for Rio. Only use it on systems you own or are allowed to test.
+- **Phone and laptop.** An Android app, RioFlow Companion for Windows laptops and a web page show the same chats. Other people can have their own account on your PC.
+- **KaliBridge** (optional). A Kali Linux computer in Docker for RioFlow. Only use it on systems you own or are allowed to test.
 
 ## Install it
 
@@ -26,24 +26,24 @@ Get the files from the [Releases page](../../releases/latest):
 
 | File | For |
 |---|---|
-| `RioSetup-….exe` | the PC that runs Rio (64-bit Windows 10 or 11). Rio downloads its model, about 6 GB, the first time |
-| `RioCompanionSetup-….exe` | a Windows laptop that should use the Rio on that PC |
-| `Rio-….apk` | an Android phone (Android 11 or newer) |
+| `RioFlowSetup-….exe` | the PC that runs RioFlow (64-bit Windows 10 or 11). You choose the AI model when it first opens |
+| `RioFlowCompanionSetup-….exe` | a Windows laptop that should use the RioFlow on that PC |
+| `RioFlow-….apk` | an Android phone (Android 11 or newer) |
 
 Windows may warn that the publisher is unknown, because the installers aren't signed.
 
-**Laptop:** on the PC, open Rio's settings, then Advanced, and press "Connect a computer". Type the address it shows in Rio Companion,
+**Laptop:** on the PC, open RioFlow's settings, then Advanced, and press "Connect a computer". Type the address it shows in RioFlow Companion,
 compare the safety code, and sign in with the other code.
 
-**Phone:** the first time, plug the phone into the PC with USB debugging on and connect it in Rio's settings. That installs the app and
+**Phone:** the first time, plug the phone into the PC with USB debugging on and connect it in RioFlow's settings. That installs the app and
 links it to your PC. The APK alone can't do the linking.
 
 Away from home, both need [Tailscale](https://tailscale.com) on the PC and on the device.
 
 ## Run it from source
 
-You need 64-bit Windows 10 or 11, Python 3.11 and Microsoft Edge. Rio-9B is a download of about 6 GB, and an 8 GB graphics card is
-recommended for it. You don't need it if you use another model.
+You need 64-bit Windows 10 or 11, Python 3.11 and Microsoft Edge. Most models are a download of 3 to 6 GB, and an 8 GB graphics card is
+recommended. You need neither if your model runs somewhere else.
 
 ```powershell
 py -3.11 -m venv .venv
@@ -71,14 +71,14 @@ The tests use made-up data in a temporary folder. They don't touch your chats, a
    that phones accept as yours. Git ignores it.
 3. Build the program: `.venv\Scripts\pyinstaller packaging\rio.spec --noconfirm --distpath packaging\dist --workpath packaging\build`
 4. Build the installer with [Inno Setup 6](https://jrsoftware.org/isinfo.php): `ISCC.exe packaging\rio.iss`
-5. Rio Companion: `.venv\Scripts\python packaging\companion\build.py`, then `ISCC.exe packaging\companion\companion.iss`
+5. RioFlow Companion: `.venv\Scripts\python packaging\companion\build.py`, then `ISCC.exe packaging\companion\companion.iss`
 
 ## Safety
 
-- Rio can run commands and change files with your rights. By default it asks first. **Auto-approve** turns most of those questions off, so use it with care.
+- RioFlow can run commands and change files with your rights. By default it asks first. **Auto-approve** turns most of those questions off, so use it with care.
 - Web pages, emails and files can hold instructions meant to trick an AI. Settings has a protection for that, which is off by default.
-- Rewind and Undo only cover Rio's own file tools, not what commands change.
-- Only connect phones and people you trust. Don't open Rio's port to the internet; use a private network such as Tailscale.
+- Rewind and Undo only cover RioFlow's own file tools, not what commands change.
+- Only connect phones and people you trust. Don't open RioFlow's port to the internet; use a private network such as Tailscale.
 
 ## Where things are
 
@@ -87,9 +87,9 @@ The tests use made-up data in a temporary folder. They don't touch your chats, a
 | `desktop` | the app: the local server, the tools and the page (`desktop/web`) |
 | `agent` | the basic tools, shared with the training scripts |
 | `kalibridge` | the optional Kali Linux add-on |
-| `packaging` | the installer, the Android app and Rio Companion |
+| `packaging` | the installer, the Android app and RioFlow Companion |
 | `tests` | the tests |
-| `data`, `eval`, `tools`, `train.py` | how the Rio-9B model was trained and measured: see [docs/MODEL.md](docs/MODEL.md) |
+| `data`, `eval`, `tools`, `train.py` | how Rio-9B, a separate model from the first versions, was trained and measured: see [docs/MODEL.md](docs/MODEL.md) |
 
 ## Licence
 

@@ -13,14 +13,14 @@ function phoneSheet() {
       all && dRow("i-wave", "Sky Wave", code ? null : "Code chats only", go(toggleSky), code ? el("span", { class: "switch" + (skyOn ? " on" : "") }, el("i")) : null),
       st.skywave.chat && !skyOn ? dRow("i-stop", "Stop Sky Wave", "on in another chat", go(() => $("#skyStop").click())) : null,
       code ? dRow("i-pane", "Details, files and tasks", "", go(() => openPane("env"))) : null,
-      code ? dRow("i-globe", "Rio's browser", "", go(() => openPane("browser"))) : null,
+      code ? dRow("i-globe", "RioFlow's browser", "", go(() => openPane("browser"))) : null,
       dRow("i-chip", "Model and effort", `${modelName()} · ${EFFORT_INFO[effortOf()][0]}`, go(() => modelMenu(at))),
       all && dRow("i-shield", "Permissions", st.settings.permission_mode === "auto" ? "Auto-approve" : "Ask first", go(() => permMenu(at))),
       S.chat ? dRow("i-pen", "Rename chat", "", go(() => renameChat(S.chat))) : null,
       S.chat ? dRow("i-note", "Compact chat", "", go(compactNow)) : null,
       dRow("i-brain", "Memory", st.memory ? `${st.memory} saved` : "Empty", go(memoryModal)),
-      window.RioPhone?.messages ? dRow("i-chat", "Messages when the app is closed", { on: "On", off: "Off", blocked: "Blocked in Android's settings" }[RioPhone.messages()], go(() => { const on = RioPhone.messages() !== "on"; RioPhone.setMessages(on); toast(on ? "Rio can message you on this phone" : "No more messages when the app is closed"); })) : null,
-      window.RioPhone || !("Notification" in window) ? null : dRow("i-chat", "Messages on this computer", { granted: "On while Rio is open", denied: "Blocked in this browser" }[Notification.permission] || "Turn on", go(allowMessages)),
+      window.RioPhone?.messages ? dRow("i-chat", "Messages when the app is closed", { on: "On", off: "Off", blocked: "Blocked in Android's settings" }[RioPhone.messages()], go(() => { const on = RioPhone.messages() !== "on"; RioPhone.setMessages(on); toast(on ? "RioFlow can message you on this phone" : "No more messages when the app is closed"); })) : null,
+      window.RioPhone || !("Notification" in window) ? null : dRow("i-chat", "Messages on this computer", { granted: "On while RioFlow is open", denied: "Blocked in this browser" }[Notification.permission] || "Turn on", go(allowMessages)),
       dRow("i-gear", "Settings", "", go(() => openSettings("general"))),
       all && dRow("i-plug", "Connection", away() ? "Tailscale (any network)" : st.addresses.away ? "Home Wi-Fi, Tailscale ready" : "Home Wi-Fi only"))], true);
 }

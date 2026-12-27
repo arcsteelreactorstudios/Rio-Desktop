@@ -1,4 +1,4 @@
-"""Two chats on a one-at-a-time server that freezes once: both finish, it counts as one stop, and Rio says what it waits for."""
+"""Two chats on a one-at-a-time server that freezes once: both finish, it counts as one stop, and RioFlow says what it waits for."""
 import os,sys,time,tempfile,pathlib,socket,json
 H=pathlib.Path(tempfile.mkdtemp(dir=sys.argv[1])); os.environ["RIO_HOME"]=str(H); sys.path.insert(0,".")
 from desktop import engine,config,providers,local_server

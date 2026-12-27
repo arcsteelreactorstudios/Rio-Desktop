@@ -1,7 +1,7 @@
-"""Things Rio shows in the chat: a small web page, a drawing, a diagram, a chart, a picture or code.
+"""Things RioFlow shows in the chat: a small web page, a drawing, a diagram, a chart, a picture or code.
 
 Each is one file in RIO_HOME/artifacts/<chat>. The app runs pages in a sealed frame (desktop/web/js/artifacts.js): they
-can't reach Rio, its key or the user's files.
+can't reach RioFlow, its key or the user's files.
 """
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ def save(chat_id: str, name: str, title: str, language: str = "") -> Path:
     source = path(chat_id, name)
     ext = source.suffix if source.suffix != ".txt" else "." + ({"python": "py", "javascript": "js", "typescript": "ts"}.get(language, "") or (
         language if re.fullmatch(r"[a-z0-9]{1,5}", language) else "txt"))
-    stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", title).strip(" .")[:60] or "Rio"
+    stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", title).strip(" .")[:60] or "RioFlow"
     folder = Path.home() / "Downloads"
     folder.mkdir(exist_ok=True)
     target, n = folder / (stem + ext), 2

@@ -11,26 +11,26 @@ function tasksModal() {
     try { await api(path, { method, body }); if (said) toast(said); } catch (e) { toast(e.message, true); }
     await refreshState(); draw();
   };
-  const card = t => t.wake ? el("div", { class: "card" }, el("div", { class: "top" }, el("span", { class: "nm" }, t.title), el("span", { class: "tag" }, "Rio wakes itself"), el("span", { class: "grow" }),
-    el("button", { class: "btn sm", onclick: () => act(`/tasks/${t.id}`, "DELETE", undefined, "Rio won't go on by itself there") }, "Cancel")),
+  const card = t => t.wake ? el("div", { class: "card" }, el("div", { class: "top" }, el("span", { class: "nm" }, t.title), el("span", { class: "tag" }, "RioFlow wakes itself"), el("span", { class: "grow" }),
+    el("button", { class: "btn sm", onclick: () => act(`/tasks/${t.id}`, "DELETE", undefined, "RioFlow won't go on by itself there") }, "Cancel")),
     el("div", { class: "muted", style: "margin-top:6px" }, `${clock(t.next)}: ${t.prompt}`)) : el("div", { class: "card" }, el("div", { class: "top" }, el("span", { class: "nm" }, t.title),
     el("span", { class: "tag " + (t.on ? "ok" : "") }, t.on ? "on" : t.repeat === "once" && t.last ? "done" : "off"), el("span", { class: "grow" }),
     el("button", { class: "btn sm", onclick: () => act(`/tasks/${t.id}/run`, "POST", undefined, "Started") }, "Run now"),
     t.on || t.repeat !== "once" ? el("button", { class: "btn sm", onclick: () => act(`/tasks/${t.id}/switch`, "POST", { on: !t.on }) }, t.on ? "Turn off" : "Turn on") : null,
     el("button", { class: "btn sm", onclick: () => taskForm(t) }, "Edit"),
     el("button", { class: "btn sm", onclick: async () => {
-      if (await ask({ title: `Delete “${t.title}”?`, text: "Rio stops doing it. The chat with its results stays.", ok: "Delete", danger: true })) act(`/tasks/${t.id}`, "DELETE");
+      if (await ask({ title: `Delete “${t.title}”?`, text: "RioFlow stops doing it. The chat with its results stays.", ok: "Delete", danger: true })) act(`/tasks/${t.id}`, "DELETE");
     } }, "Delete")),
     el("div", { class: "muted", style: "margin-top:6px" }, t.when + (t.on && t.next ? `. Next: ${clock(t.next)}` : "") + (t.last ? `. Last: ${clock(t.last)}` : "")),
     t.problem ? el("div", { class: "mcp-err", style: "margin-left:0" }, t.problem) : null,
     t.chat && S.state.chats.some(c => c.id === t.chat) ? el("button", { class: "d-link", style: "margin-top:4px", onclick: () => { closeModal(); openChat(t.chat); } }, "Open its chat") : null);
   const draw = () => {
     box._shown = JSON.stringify(S.state.tasks); box.textContent = "";
-    if (!S.state.tasks.length) box.append(el("p", { class: "muted" }, "Nothing planned yet. Add a task here, or tell Rio in a chat: “every morning at 8, look up the news about…”"));
+    if (!S.state.tasks.length) box.append(el("p", { class: "muted" }, "Nothing planned yet. Add a task here, or tell RioFlow in a chat: “every morning at 8, look up the news about…”"));
     box.append(...S.state.tasks.map(card));
   };
   modal([el("div", { class: "m-head" }, "Scheduled tasks", el("span", { class: "grow" }), el("button", { class: "icon-btn", onclick: closeModal }, icon("i-close"))),
-    el("div", { class: "m-content" }, el("p", { class: "muted", style: "margin-top:0" }, "Rio does these by itself while it is running, also in the background, and while the PC is awake. What it missed while closed, it does once when it opens."), box),
+    el("div", { class: "m-content" }, el("p", { class: "muted", style: "margin-top:0" }, "RioFlow does these by itself while it is running, also in the background, and while the PC is awake. What it missed while closed, it does once when it opens."), box),
     el("div", { class: "m-foot" }, el("button", { class: "btn primary", onclick: () => taskForm() }, "Add task"))]);
   draw();
   const timer = setInterval(() => {
@@ -66,8 +66,8 @@ function taskForm(t) {
     catch (e) { toast(e.message, true); go.disabled = false; }
   };
   modal([el("div", { class: "m-head" }, t ? "Edit task" : "New task", el("span", { class: "grow" }), el("button", { class: "icon-btn", onclick: closeModal }, icon("i-close"))),
-    el("div", { class: "m-content" }, field("Name", title), field("What should Rio do?", prompt, "Write it completely. Rio reads this each time, together with what it did before in the same chat."),
+    el("div", { class: "m-content" }, field("Name", title), field("What should RioFlow do?", prompt, "Write it completely. RioFlow reads this each time, together with what it did before in the same chat."),
       field("When", repeat), rows.days, rows.date, rows.time, rows.hours, el("label", { class: "check", style: "margin:4px 0 12px" }, code, "It may work with files and commands (Code mode)"), rows.cwd,
-      el("p", { class: "muted small" }, auto ? "Auto-approve is on, so Rio runs its commands without asking, also when you are away." : "Rio still asks before commands and changes. If you are away, the task waits for you.")),
+      el("p", { class: "muted small" }, auto ? "Auto-approve is on, so RioFlow runs its commands without asking, also when you are away." : "RioFlow still asks before commands and changes. If you are away, the task waits for you.")),
     el("div", { class: "m-foot" }, el("button", { class: "btn", onclick: tasksModal }, "Back"), go)], true);
 }

@@ -1,8 +1,8 @@
-"""MCP servers the user already set up in other AI apps on this PC, so Rio can use them too.
+"""MCP servers the user already set up in other AI apps on this PC, so RioFlow can use them too.
 
 Claude has its own reader (desktop/claude_import.py), because its tools also come as extensions and plugins. All the
-others keep a list in one settings file, each in its own way: APPS says where, and _spec() turns an entry into Rio's
-form ({command, args, env, cwd} or {url, headers}). Rio only reads these files. The same switch as for Claude turns it
+others keep a list in one settings file, each in its own way: APPS says where, and _spec() turns an entry into RioFlow's
+form ({command, args, env, cwd} or {url, headers}). RioFlow only reads these files. The same switch as for Claude turns it
 on: the "use_claude_desktop_mcp" setting (Settings > Tools).
 """
 from __future__ import annotations

@@ -7,7 +7,7 @@ p=config.add_provider("custom","http://127.0.0.1:9/v1","","T",["m"])["id"]; seen
 def fake(provider,model,system,messages,tools,cancel,effort="medium"):
     seen.append(messages); yield "x"
     if toolong[0]>0: toolong[0]-=1; raise RuntimeError("the request exceeds the available context size")
-    if "[Rio app: this chat" in str(messages[-1]["content"]): return {"role":"assistant","content":"SUMMARY blue=42"}
+    if "[RioFlow app: this chat" in str(messages[-1]["content"]): return {"role":"assistant","content":"SUMMARY blue=42"}
     return {"role":"assistant","content":"fine","used":900}
 providers.stream_turn=fake; providers.context_window=lambda *a:20000
 def wait(c):

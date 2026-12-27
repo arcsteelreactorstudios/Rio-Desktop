@@ -1,5 +1,5 @@
-"""Two looks at the PC that keep Rio's own engine from getting in its way: how hot the graphics card is, and whether a
-full-screen app such as a game is in front. Only for the engine Rio runs itself; other model servers are left alone."""
+"""Two looks at the PC that keep RioFlow's own engine from getting in its way: how hot the graphics card is, and whether a
+full-screen app such as a game is in front. Only for the engine RioFlow runs itself; other model servers are left alone."""
 from __future__ import annotations
 
 import ctypes

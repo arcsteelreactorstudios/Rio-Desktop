@@ -1,5 +1,5 @@
 "use strict";
-/* Opening a chat, sending, and following Rio's work live. */
+/* Opening a chat, sending, and following RioFlow's work live. */
 
 // ------------------------------------------------------------------ views
 function goHome() {
@@ -38,8 +38,8 @@ async function openChat(id, follow = false, last = S.chat?.id === id ? S.shown :
   renderHistory(msgs);
   renderPlan(chat.todos);
   S.running = chat.run.active; S.queued = chat.queued || [];
-  if (chat.run.active) subscribe(0); else if (chat.unanswered) retryBox("Rio didn't get to finish this reply.");
-  else if (chat.elsewhere) tr.append(el("div", { class: "runtime-note", style: "margin:10px auto" }, "Rio is working on this chat on the PC. New steps show up here as they finish."));
+  if (chat.run.active) subscribe(0); else if (chat.unanswered) retryBox("RioFlow didn't get to finish this reply.");
+  else if (chat.elsewhere) tr.append(el("div", { class: "runtime-note", style: "margin:10px auto" }, "RioFlow is working on this chat on the PC. New steps show up here as they finish."));
   S.saved = null; if (!follow) renderContext(null);
   renderNext();
   refreshContext();
@@ -90,7 +90,7 @@ function keepEnd(box, force = false) {
   if (t.on) { box.scrollTop = box.scrollHeight; t.top = box.scrollTop; t.height = box.scrollHeight; }
   return t.on;
 }
-const showJump = () => { const tr = $("#transcript"); $("#jump").classList.toggle("hidden", trail(tr).on || toEnd(tr) < 60); $("#jump span").textContent = $(".needs", tr) ? "Rio needs you" : "Newest"; };
+const showJump = () => { const tr = $("#transcript"); $("#jump").classList.toggle("hidden", trail(tr).on || toEnd(tr) < 60); $("#jump span").textContent = $(".needs", tr) ? "RioFlow needs you" : "Newest"; };
 $("#transcript").addEventListener("scroll", showJump, { passive: true });
 $("#jump").onclick = () => scrollEnd(true);
 function scrollEnd(force = false) { keepEnd($("#transcript"), force); showJump(); }
@@ -131,6 +131,9 @@ async function send(said) {                                  // said: spoken in 
 }
 function rioReady() {
   const state = S.state?.runtime.state;
+  if (S.state && !target().model) { if (isMember()) toast("There is no model on the PC yet", true); else chooseModel(); return false; }
+  const coming = getting(target());
+  if (coming) { toast(`${coming.id} isn't ready yet. ${mineText(coming)}`, true); return false; }
   if (!inRio(target().provider) || !rioHolds(target()) || state === "ready" || state === "idle") return true;     // idle: the message loads it
   if (state === "error") { api("/runtime/retry", { method: "POST" }).then(refreshState); toast(`Restarting ${modelName()}. Try again in a moment.`); }
   else toast(modelName() + " is still getting ready. Try again in a moment.", true);
@@ -256,7 +259,7 @@ function handle(ev) {
     case "injection":
       (S.aiBody || lastAiBody()).append(el("div", { class: "inject" }, icon("i-shield", "ic sm"),
         el("span", {}, el("b", {}, "Possible prompt injection "), `in ${labelOf(ev.source)}: ${ev.hits[0].why}. `,
-          el("q", {}, ev.hits[0].quote), " Rio was told not to follow it, and its next actions need your approval.")));
+          el("q", {}, ev.hits[0].quote), " RioFlow was told not to follow it, and its next actions need your approval.")));
       scrollEnd(); break;
     case "skywave": refreshState(); if (ev.on) offerPane("skywave"); break;
     case "subagent": (S.aiBody || lastAiBody()).append(el("div", { class: "sub" }, icon("rio-logo", "ic sm"), `Sub-agent “${ev.label}” ${ev.state === "start" ? "started" : "finished"}`)); break;
@@ -270,7 +273,7 @@ function handle(ev) {
       refreshState().then(() => { const c = S.chat; if (c?.helper_of && !S.state.chats.some(x => x.id === c.id)) openChat(c.helper_of); }); break;      // a helper that is done is cleared away
   }
 }
-function endBlock() {                                       // a message lands in the middle of Rio's work
+function endBlock() {                                       // a message lands in the middle of RioFlow's work
   if (!S.aiBody) return;
   $(".thinking", S.aiBody)?.remove(); finishText();
   if (!S.aiBody.children.length) S.aiBody.closest(".msg-ai").remove();

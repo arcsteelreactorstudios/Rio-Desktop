@@ -1,9 +1,9 @@
-﻿; Rio Desktop installer (Inno Setup 6). Build the app first (packaging\rio.spec), then:
+﻿; RioFlow installer (Inno Setup 6). Build the app first (packaging\rio.spec), then:
 ;   "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" packaging\rio.iss
 ; Installs for the current user only (no admin prompt). Silent install: RioSetup.exe /VERYSILENT /NAME="Sam"
 
-#define AppName "Rio"
-#define AppVersion "1.0.34"
+#define AppName "RioFlow"
+#define AppVersion "1.0.35"
 #define Publisher "Arcsteel Reactor Studios"
 
 [Setup]
@@ -13,16 +13,16 @@ AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#Publisher}
 DefaultDirName={localappdata}\Programs\Rio
-DefaultGroupName=Rio
+DefaultGroupName=RioFlow
 DisableProgramGroupPage=yes
 DisableDirPage=yes
 DisableReadyPage=yes
 PrivilegesRequired=lowest
 OutputDir=Output
-OutputBaseFilename=RioSetup
+OutputBaseFilename=RioFlowSetup
 SetupIconFile=rio.ico
 UninstallDisplayIcon={app}\Rio.exe
-UninstallDisplayName=Rio
+UninstallDisplayName=RioFlow
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -33,32 +33,39 @@ CloseApplications=yes
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
-; Only a wish: Rio opens KaliBridge's setup once, where the size is chosen and the download starts
-Name: "kalibridge"; Description: "Set up KaliBridge, a Kali Linux computer for Rio (needs Docker Desktop, downloads 2 to 15 GB)"; GroupDescription: "Optional extras:"; Flags: unchecked
+; Only a wish: RioFlow opens KaliBridge's setup once, where the size is chosen and the download starts
+Name: "kalibridge"; Description: "Set up KaliBridge, a Kali Linux computer for RioFlow (needs Docker Desktop, downloads 2 to 15 GB)"; GroupDescription: "Optional extras:"; Flags: unchecked
 
 [Files]
 Source: "dist\Rio\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[InstallDelete]
+; the shortcuts from when it was called Rio. The program file keeps its name, so Windows' firewall and start-up settings go on working.
+Type: files; Name: "{userprograms}\Rio.lnk"
+Type: files; Name: "{userdesktop}\Rio.lnk"
+
 [Icons]
-Name: "{userprograms}\Rio"; Filename: "{app}\Rio.exe"
-Name: "{userdesktop}\Rio"; Filename: "{app}\Rio.exe"; Tasks: desktopicon
+Name: "{userprograms}\RioFlow"; Filename: "{app}\Rio.exe"
+Name: "{userdesktop}\RioFlow"; Filename: "{app}\Rio.exe"; Tasks: desktopicon
+Name: "{userdesktop}\RioFlow"; Filename: "{app}\Rio.exe"; Tasks: not desktopicon; Check: HadShortcut
 
 [Registry]
-; Rio adds this itself when it is told to start with Windows (desktop/startup.py)
+; RioFlow adds this itself when it is told to start with Windows (desktop/startup.py)
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Rio"; Flags: dontcreatekey uninsdeletevalue
 
 [Run]
-Filename: "{app}\Rio.exe"; Description: "Open Rio now"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Rio.exe"; Description: "Open RioFlow now"; Flags: nowait postinstall skipifsilent
 
 [Code]
 var
   NamePage: TInputQueryWizardPage;
+  OldShortcut: Boolean;
 
 function OpenEvent(Access: LongWord; Inherit: BOOL; Name: String): THandle; external 'OpenEventW@kernel32.dll stdcall';
 function SetEvent(Event: THandle): BOOL; external 'SetEvent@kernel32.dll stdcall';
 function CloseHandle(Handle: THandle): BOOL; external 'CloseHandle@kernel32.dll stdcall';
 
-{ Rio keeps running when its window is closed, and holds this mutex while it does. Ask it to quit (desktop/tray.py). }
+{ RioFlow keeps running when its window is closed, and holds this mutex while it does. Ask it to quit (desktop/tray.py). }
 function RioClosed(Silent: Boolean): Boolean;
 var
   Event: THandle;
@@ -67,7 +74,7 @@ begin
   Result := not CheckForMutexes('Local\RioDesktopSingleInstance');
   if Result then Exit;
   if not Silent then
-    if MsgBox('Rio is running, maybe in the background. Setup needs to close it, which stops anything Rio is working on.', mbConfirmation, MB_OKCANCEL) <> IDOK then Exit;
+    if MsgBox('RioFlow is running, maybe in the background. Setup needs to close it, which stops anything RioFlow is working on.', mbConfirmation, MB_OKCANCEL) <> IDOK then Exit;
   Event := OpenEvent(2, False, 'Local\RioDesktopQuit');
   if Event <> 0 then
   begin
@@ -78,11 +85,18 @@ begin
   end;
   Result := not CheckForMutexes('Local\RioDesktopSingleInstance');
   if not Result and not Silent then
-    MsgBox('Rio is still open. Close it, then try again.', mbError, MB_OK);
+    MsgBox('RioFlow is still open. Close it, then try again.', mbError, MB_OK);
+end;
+
+{ A desktop shortcut from when it was called Rio is replaced, also when the user made it. }
+function HadShortcut: Boolean;
+begin
+  Result := OldShortcut;
 end;
 
 function InitializeSetup: Boolean;
 begin
+  OldShortcut := FileExists(ExpandConstant('{userdesktop}\Rio.lnk'));
   Result := RioClosed(WizardSilent);
 end;
 
@@ -93,10 +107,10 @@ end;
 
 procedure InitializeWizard;
 begin
-  NamePage := CreateInputQueryPage(wpWelcome, 'Welcome to Rio',
-    'What should Rio call you?',
-    'Rio is an AI assistant made by Arcsteel Reactor Studios. It runs on this PC, and downloads its model ' +
-    '(about 6 GB) the first time it opens.' + #13#10#13#10 + 'Your name (you can change it later in Settings):');
+  NamePage := CreateInputQueryPage(wpWelcome, 'Welcome to RioFlow',
+    'What should RioFlow call you?',
+    'RioFlow is an AI assistant made by Arcsteel Reactor Studios. When it opens, you choose the AI model ' +
+    'it runs on. Many are free and run on this PC.' + #13#10#13#10 + 'Your name (you can change it later in Settings):');
   NamePage.Add('Name:', False);
   NamePage.Values[0] := ExpandConstant('{param:NAME|}');
 end;
@@ -106,7 +120,7 @@ begin
   Result := True;
   if (CurPageID = NamePage.ID) and (Trim(NamePage.Values[0]) = '') then
   begin
-    MsgBox('Please type a name, so Rio knows what to call you.', mbInformation, MB_OK);
+    MsgBox('Please type a name, so RioFlow knows what to call you.', mbInformation, MB_OK);
     Result := False;
   end;
 end;
@@ -152,14 +166,14 @@ var
   Code: Integer;
 begin
   Home := ExpandConstant('{%USERPROFILE}\.rio');
-  { Rio's own KaliBridge would otherwise keep running in Docker. Its files and Kali's data are kept. }
+  { RioFlow's own KaliBridge would otherwise keep running in Docker. Its files and Kali's data are kept. }
   if (CurUninstallStep = usUninstall) and FileExists(Home + '\kalibridge\.env') and not UninstallSilent then
-    if MsgBox('Also remove the KaliBridge containers that Rio set up in Docker? This may open Docker Desktop.', mbConfirmation, MB_YESNO) = IDYES then
+    if MsgBox('Also remove the KaliBridge containers that RioFlow set up in Docker? This may open Docker Desktop.', mbConfirmation, MB_YESNO) = IDYES then
       Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + Home + '\kalibridge\uninstall.ps1"', '', SW_HIDE, ewWaitUntilTerminated, Code);
   if CurUninstallStep = usPostUninstall then
   begin
     if DirExists(Home) and not UninstallSilent then
-      if MsgBox('Also delete your Rio chats, memory, settings, KaliBridge workspace and the downloaded model (about 6 GB)?' + #13#10#13#10 +
+      if MsgBox('Also delete your RioFlow chats, memory, settings, KaliBridge workspace and the downloaded models?' + #13#10#13#10 +
                 'Choose No to keep them for a later install.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
         DelTree(Home, True, True, True);
   end;

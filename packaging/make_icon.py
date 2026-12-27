@@ -1,4 +1,4 @@
-"""Draw Rio's arc-reactor logo (desktop/web/rio.svg) as packaging/rio.ico for the EXE and installer."""
+"""Draw RioFlow's arc-reactor logo (desktop/web/rio.svg) as packaging/rio.ico for the EXE and installer."""
 import math
 from pathlib import Path
 

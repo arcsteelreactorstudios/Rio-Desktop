@@ -1,4 +1,4 @@
-"""Rio starting with Windows: in the background, with the model and KaliBridge the user chose already on."""
+"""RioFlow starting with Windows: in the background, with the model and KaliBridge the user chose already on."""
 from __future__ import annotations
 
 import sys
@@ -10,17 +10,17 @@ from desktop import config, local_server
 from desktop.kalibridge import KALI
 from desktop.runtime import RUNTIME
 
-FLAG = "--startup"                            # how Windows starts Rio
+FLAG = "--startup"                            # how Windows starts RioFlow
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 KALI_TRIES, KALI_WAIT = 3, 20                 # Docker can need more than one try while Windows is still starting
 
 
 def with_windows(on: bool):
-    """Add Rio to the programs Windows starts for this user, or take it off."""
+    """Add RioFlow to the programs Windows starts for this user, or take it off."""
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
         if on:
             if not config.FROZEN:
-                raise ValueError("Only the installed Rio can start with Windows.")
+                raise ValueError("Only the installed RioFlow can start with Windows.")
             winreg.SetValueEx(key, "Rio", 0, winreg.REG_SZ, f'"{sys.executable}" {FLAG}')
         else:
             try:
@@ -30,7 +30,7 @@ def with_windows(on: bool):
 
 
 def run(notify):
-    """After Windows started Rio: bring up what the user chose. notify(title, text) says what didn't work."""
+    """After Windows started RioFlow: bring up what the user chose. notify(title, text) says what didn't work."""
     chosen = config.load()
     for wanted, job in ((chosen["start_model"], _model), (chosen["start_kalibridge"], _kalibridge)):
         if wanted:

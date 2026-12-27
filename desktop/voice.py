@@ -1,4 +1,4 @@
-"""Voice mode: Rio hears the user and answers out loud. Both models run on this PC's processor, never on the graphics
+"""Voice mode: RioFlow hears the user and answers out loud. Both models run on this PC's processor, never on the graphics
 card, and no sound leaves the PC (the phone sends its sound to the PC).
 
 Speaking: Supertonic 3 by Supertone Inc. (OpenRAIL-M; the steps in _Speaker follow its MIT example code).

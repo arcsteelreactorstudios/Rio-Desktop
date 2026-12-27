@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rio</title>
+<title>RioFlow</title>
 <link rel="icon" href="rio.svg" type="image/svg+xml">
 <link rel="stylesheet" href="app.css">
 </head>
@@ -73,16 +73,16 @@
   <button id="remoteStop" class="btn danger sm">Stop</button>
 </div>
 
-<div id="offline" class="offline hidden" role="status">Rio on the PC isn't answering. Trying again…</div>
+<div id="offline" class="offline hidden" role="status">RioFlow on the PC isn't answering. Trying again…</div>
 <div id="app" class="app">
   <aside id="sidebar" class="sidebar">
     <div class="brand">
-      <svg class="logo"><use href="#rio-logo"/></svg><span class="wordmark">Rio</span>
+      <svg class="logo"><use href="#rio-logo"/></svg><span class="wordmark">RioFlow</span>
       <button class="icon-btn" id="collapseSide" title="Hide sidebar"><svg class="ic"><use href="#i-side"/></svg></button>
     </div>
     <div class="mode-toggle" id="modeToggle" role="tablist" aria-label="Mode">
-      <button role="tab" data-mode="chat" title="Chat: talk with Rio"><svg class="ic sm"><use href="#i-chat"/></svg>Chat</button>
-      <button role="tab" data-mode="code" title="Code: Rio builds, runs and tests on your PC"><svg class="ic sm"><use href="#i-code"/></svg>Code</button>
+      <button role="tab" data-mode="chat" title="Chat: talk with RioFlow"><svg class="ic sm"><use href="#i-chat"/></svg>Chat</button>
+      <button role="tab" data-mode="code" title="Code: RioFlow builds, runs and tests on your PC"><svg class="ic sm"><use href="#i-code"/></svg>Code</button>
     </div>
     <nav class="side-nav">
       <button class="nav-item" id="newChat"><svg class="ic"><use href="#i-plus"/></svg>New chat<kbd class="key">Ctrl N</kbd></button>
@@ -137,15 +137,15 @@
             <button class="btn sm" id="voiceMute">Mute</button><button class="btn sm" id="voiceEnd">End</button>
           </div>
           <div id="attachList" class="attach-list"></div>
-          <textarea id="input" rows="1" placeholder="Ask Rio anything, or give it a job…"></textarea>
+          <textarea id="input" rows="1" placeholder="Ask RioFlow anything, or give it a job…"></textarea>
           <div class="composer-row">
             <button class="icon-btn" id="attachBtn" title="Attach pictures or text files (you can also paste or drop them)"><svg class="ic"><use href="#i-clip"/></svg></button>
             <input type="file" id="fileInput" multiple hidden>
-            <button class="icon-btn voice-btn" id="researchBtn" aria-pressed="false" title="Deep research: many searches, checked sources. Add a screenshot of a website and Rio finds it"><svg class="ic"><use href="#i-search"/></svg><span>Research</span></button>
+            <button class="icon-btn voice-btn" id="researchBtn" aria-pressed="false" title="Deep research: many searches, checked sources. Add a screenshot of a website and RioFlow finds it"><svg class="ic"><use href="#i-search"/></svg><span>Research</span></button>
             <div class="grow"></div>
             <button id="ctxMeter" class="ctx-meter hidden"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><circle class="fill" cx="10" cy="10" r="7.5" pathLength="100"/></svg><span></span></button>
             <button id="composerModel" class="composer-model" title="Model and effort"></button>
-            <button class="icon-btn voice-btn" id="voiceBtn" title="Talk with Rio" aria-label="Talk with Rio"><svg class="ic"><use href="#i-mic"/></svg></button>
+            <button class="icon-btn voice-btn" id="voiceBtn" title="Talk with RioFlow" aria-label="Talk with RioFlow"><svg class="ic"><use href="#i-mic"/></svg></button>
             <button class="send" id="sendBtn" title="Send (Enter)"><svg class="ic"><use href="#i-send"/></svg></button>
           </div>
         </div>
@@ -169,17 +169,17 @@
             <input id="addr" placeholder="Search or enter address" autocomplete="off" autocapitalize="off" spellcheck="false">
             <button type="button" class="icon-btn" id="bOutside" title="Open this page in your own browser"><svg class="ic"><use href="#i-globe"/></svg></button>
           </form>
-          <div class="screen" id="browserScreen" tabindex="0" aria-label="The web page. Rio sees the same page">
+          <div class="screen" id="browserScreen" tabindex="0" aria-label="The web page. RioFlow sees the same page">
             <img id="browserImg" alt="" draggable="false">
             <input id="bKeys" class="b-keys" tabindex="-1" aria-label="Typing into the web page" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
-            <div class="screen-empty" id="browserEmpty"><svg class="ic xl"><use href="#i-globe"/></svg><p>Rio's browser. Type an address, or ask Rio to look something up. You can click and type here too.</p></div>
+            <div class="screen-empty" id="browserEmpty"><svg class="ic xl"><use href="#i-globe"/></svg><p>RioFlow's browser. Type an address, or ask RioFlow to look something up. You can click and type here too.</p></div>
           </div>
           <form class="b-type" id="bType"><input id="bText" placeholder="Tap a field above, then type here" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn">Type</button><button type="button" class="btn" id="bEnter">Enter</button></form>
         </div>
         <div class="pane-body hidden" data-body="skywave">
           <div class="sky-head">
             <div><b>Sky Wave</b> <span id="skyState" class="pill">Off</span></div>
-            <p class="muted">When it's on, Rio can read app windows and click, type and launch apps on this PC. Rio asks before switching it on. Stop it any time with the button or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>X</kbd>.</p>
+            <p class="muted">When it's on, RioFlow can read app windows and click, type and launch apps on this PC. RioFlow asks before switching it on. Stop it any time with the button or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>X</kbd>.</p>
           </div>
           <div class="screen desk"><img id="skyImg" alt="Your screen"></div>
         </div>
@@ -191,7 +191,7 @@
 
 <div id="remote" class="remote hidden">
   <div class="r-bar">
-    <button class="icon-btn" data-r="close" title="Back to Rio"><svg class="ic"><use href="#i-back"/></svg></button>
+    <button class="icon-btn" data-r="close" title="Back to RioFlow"><svg class="ic"><use href="#i-back"/></svg></button>
     <span id="rState" class="grow"></span>
     <button class="r-key" data-r="drag" title="One finger drags instead of scrolling">Drag</button>
     <button class="r-key" data-r="turn" title="Turn the screen sideways">Rotate</button>

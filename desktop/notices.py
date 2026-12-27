@@ -1,6 +1,6 @@
 """Messages that reach the user when they aren't looking: by the clock on the PC, and on the phone.
 
-Rio needs an answer, Rio is done, or Rio itself has something to say (the notify_user tool). The tray shows them on the
+RioFlow needs an answer, RioFlow is done, or RioFlow itself has something to say (the notify_user tool). The tray shows them on the
 PC (desktop/tray.py); the phone app keeps a request open for them (/api/notices) and shows them as notifications.
 """
 from __future__ import annotations
@@ -52,9 +52,9 @@ def idle() -> float:
 
 def _title(cid: str) -> str:
     try:
-        return chats.load_chat(cid)["title"] or "Rio"
+        return chats.load_chat(cid)["title"] or "RioFlow"
     except (KeyError, OSError, ValueError):
-        return "Rio"
+        return "RioFlow"
 
 
 class Watcher:
@@ -64,18 +64,18 @@ class Watcher:
         self.asked, self.working = set(), {}
 
     def look(self, hidden: bool):
-        """hidden: Rio's window isn't open, so nothing on the PC shows it."""
+        """hidden: RioFlow's window isn't open, so nothing on the PC shows it."""
         away = hidden or idle() > AWAY
         runs = {r.chat_id: r for r in list(engine.RUNS.values()) if not r.done}
         for cid, run in runs.items():
             for aid in list(run.approvals):
                 if aid not in self.asked:
                     self.asked.add(aid)
-                    push("needs", "Rio needs you", _title(cid), cid, pc=away or run.alone)
+                    push("needs", "RioFlow needs you", _title(cid), cid, pc=away or run.alone)
         for cid in set(self.working) - set(runs):
             run = self.working[cid]
             if run.alone == "helper":
                 continue                       # its chat gets the report
             if (away or run.alone or chats.owner(cid)) and not run.cancel.is_set() and not tasks.waking(cid) and not engine.helpers(cid):      # else it goes on by itself later
-                push("done", "Scheduled task finished" if run.alone == "task" else "Rio has finished", _title(cid), cid)
+                push("done", "Scheduled task finished" if run.alone == "task" else "RioFlow has finished", _title(cid), cid)
         self.working = runs

@@ -1,6 +1,6 @@
-"""Other computers (and phones without the app) that use Rio in their web browser.
+"""Other computers (and phones without the app) that use RioFlow in their web browser.
 
-They open this PC's address (desktop/phone.py serves it) and sign in with a code that Rio shows on the PC: it works
+They open this PC's address (desktop/phone.py serves it) and sign in with a code that RioFlow shows on the PC: it works
 once, for ten minutes. Someone with an account of their own (desktop/people.py) signs in with their name and password.
 Each device then gets a key of its own, which the user can take back. RIO_HOME/devices.json holds only the keys' SHA-256.
 """
@@ -81,12 +81,12 @@ def pair(code: str, name: str) -> str:
     with _lock:
         if not _offer or time.time() > _offer["until"]:
             _offer.clear()
-            raise ValueError("There is no code to use right now. Make a new one in Rio on your PC.")
+            raise ValueError("There is no code to use right now. Make a new one in RioFlow on your PC.")
         if not secrets.compare_digest(digits, _offer["code"]):
             _offer["left"] -= 1
             if not _offer["left"]:
                 _offer.clear()
-                raise ValueError("Too many wrong codes. Make a new one in Rio on your PC.")
+                raise ValueError("Too many wrong codes. Make a new one in RioFlow on your PC.")
             raise ValueError("That code isn't right.")
         _offer.clear()
         return add(name)

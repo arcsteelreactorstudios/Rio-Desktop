@@ -1,4 +1,4 @@
-"""Reading further up while Rio writes: nothing may pull the page down again. With the wheel and with a finger."""
+"""Reading further up while RioFlow writes: nothing may pull the page down again. With the wheel and with a finger."""
 import os
 import sys
 import threading
@@ -97,13 +97,13 @@ with sync_playwright() as pw:
     wait(1200)
     ok("a bigger one too", abs(top() - a) < 3 and end() > 300, [a, top(), end()])
     g.evaluate("$('#transcript').append(el('div',{class:'needs'},'x'));scrollEnd()")
-    ok("a question doesn't pull you down, the button says so", abs(top() - a) < 3 and g.inner_text("#jump").strip() == "Rio needs you", [a, top(), g.inner_text("#jump")])
+    ok("a question doesn't pull you down, the button says so", abs(top() - a) < 3 and g.inner_text("#jump").strip() == "RioFlow needs you", [a, top(), g.inner_text("#jump")])
     g.evaluate("$('#transcript .needs').remove();scrollEnd()")
     ok("the button to go down is there", g.inner_text("#jump").strip() == "Newest" and g.locator("#jump").is_visible())
     g.screenshot(path=sys.argv[3] + f"/scroll_{part}.png")
     g.click("#jump")
     wait()
-    ok("it takes you to the end, and Rio follows again", end() < 30 and not g.locator("#jump").is_visible(), end())
+    ok("it takes you to the end, and RioFlow follows again", end() < 30 and not g.locator("#jump").is_visible(), end())
     up(200)
     wait(300)
     pause.set()

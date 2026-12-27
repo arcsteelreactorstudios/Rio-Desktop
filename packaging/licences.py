@@ -1,4 +1,4 @@
-"""The licence texts of everything that is packed into Rio, as one file: LICENSES.txt in the installed folder.
+"""The licence texts of everything that is packed into RioFlow, as one file: LICENSES.txt in the installed folder.
 
 rio.spec calls text() with the names it packs, so the list always fits the build. What isn't a Python package has its text in
 packaging/licences.
@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-START = """Rio Desktop, by Arcsteel Reactor Studios. Rio's own code is under the MIT licence.
+START = """RioFlow, by Arcsteel Reactor Studios. RioFlow's own code is under the MIT licence.
 Source: https://github.com/arcsteelreactorstudios/rio-desktop
 
 This installer also contains the work of others, under the licences below. Voice mode uses sherpa-onnx, which contains eSpeak NG
@@ -24,7 +24,7 @@ def text(packed: list[str]) -> str:
     """packed: names of the packed modules and files, like "PIL.Image" or "PIL\\_imaging.pyd"."""
     owners = md.packages_distributions()
     names = {n for p in packed for n in owners.get(re.split(r"[.\\/]", p)[0], [])}
-    out = [START.format(sherpa=md.version("sherpa-onnx")), ("Rio", (HERE.parent / "LICENSE").read_text(encoding="utf-8")),
+    out = [START.format(sherpa=md.version("sherpa-onnx")), ("RioFlow", (HERE.parent / "LICENSE").read_text(encoding="utf-8")),
            (f"Python {sys.version.split()[0]}, with OpenSSL, SQLite, libffi and others", (Path(sys.base_prefix) / "LICENSE.txt").read_text(encoding="utf-8", errors="replace"))]
     out += [(f.stem, f.read_text(encoding="utf-8", errors="replace")) for f in sorted((HERE / "licences").glob("*.txt"))]
     for name in sorted(names, key=str.lower):

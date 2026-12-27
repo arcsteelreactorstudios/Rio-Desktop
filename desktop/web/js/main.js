@@ -3,7 +3,7 @@
 
 // ------------------------------------------------------------------ start
 (async () => {
-  if (!TOKEN) return location.protocol === "https:" ? signIn() : (document.body.innerHTML = "<p style='padding:40px'>Open Rio from its desktop shortcut.</p>");
+  if (!TOKEN) return location.protocol === "https:" ? signIn() : (document.body.innerHTML = "<p style='padding:40px'>Open RioFlow from its desktop shortcut.</p>");
   while (await refreshState(), !S.state) await new Promise(k => setTimeout(k, 1500));      // a phone can lose the PC right here
   goHome();
   if (START_CHAT && S.state.chats.some(c => c.id === START_CHAT)) (async () => {
@@ -11,5 +11,8 @@
   })();
   webMessages();
   if (S.mode === "code" && innerWidth >= 1100) openPane("env");
-  if (S.state.settings.introduction !== "done") await meet(); else afterMeeting();
+  if (S.state.settings.introduction === "done") return afterMeeting();
+  await askMine();
+  if (!S.state.default_model.model) await chooseModel();
+  await meet();                                               // the questions, while the model downloads
 })();

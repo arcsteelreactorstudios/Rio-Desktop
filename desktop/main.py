@@ -1,4 +1,4 @@
-"""Start Rio Desktop: the local API, Rio's model server, MCP servers, and the app window.
+"""Start RioFlow: the local API, RioFlow's model server, MCP servers, and the app window.
 
     pythonw -m desktop.main            # the app window (WebView2)
     python  -m desktop.main --browser  # open the UI in the default browser instead
@@ -73,11 +73,11 @@ def _free_port() -> int:
 def main():
     if not _single_instance():
         if not tray.signal(tray.SHOW):
-            ctypes.windll.user32.MessageBoxW(None, "Rio is already open.", "Rio", 0x40)
+            ctypes.windll.user32.MessageBoxW(None, "RioFlow is already open.", "RioFlow", 0x40)
         return
     if getattr(sys, "frozen", False):
         # The packaged app points Windows at its own DLLs, and every program it starts would inherit that: model servers
-        # would hold Rio's files open (so an update closes them) and the user's tools could load the wrong DLLs.
+        # would hold RioFlow's files open (so an update closes them) and the user's tools could load the wrong DLLs.
         os.add_dll_directory(sys._MEIPASS)
         ctypes.windll.kernel32.SetDllDirectoryW(None)
     config.take_welcome()             # the name the installer asked for
@@ -89,8 +89,8 @@ def main():
         time.sleep(0.05)
 
     if engine.last_provider() == config.default_model()["provider"] == config.RIO_PROVIDER_ID:
-        RUNTIME.start()                # downloads/starts Rio in the background; the UI shows progress
-    # else another model was used last or is the default: Rio stays out of memory until it gets a message (Runtime.ensure)
+        RUNTIME.start()                # downloads/starts RioFlow in the background; the UI shows progress
+    # else another model was used last or is the default: RioFlow stays out of memory until it gets a message (Runtime.ensure)
     catalogue.after_restart()
     HUB.start_all()
     tasks.start()
@@ -104,17 +104,17 @@ def main():
             if "--browser" in sys.argv:
                 webbrowser.open(url)
             print(url if "--serve" in sys.argv else "", flush=True)
-            print(f"Rio Desktop is running at http://127.0.0.1:{port} (Ctrl+C to quit)")
+            print(f"RioFlow is running at http://127.0.0.1:{port} (Ctrl+C to quit)")
             while True:
                 time.sleep(3600)
         else:
             import webview
             api = WindowApi()
-            api._window = webview.create_window("Rio", url, width=1440, height=920, min_size=(900, 600),
+            api._window = webview.create_window("RioFlow", url, width=1440, height=920, min_size=(900, 600),
                                                background_color="#1b1c1e", js_api=api, text_select=True,
                                                hidden=startup.FLAG in sys.argv)
             api._window.events.loaded += lambda: _allow_microphone(api._window, url.split("#")[0])
-            icon = tray.Tray(api._window)          # closing the window hides it; Rio goes on working
+            icon = tray.Tray(api._window)          # closing the window hides it; RioFlow goes on working
             if startup.FLAG in sys.argv:
                 startup.run(icon.notify)
             webview.start(storage_path=str(config.HOME / "webview"), private_mode=False)

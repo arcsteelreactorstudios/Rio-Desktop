@@ -1,5 +1,5 @@
-// Rio Companion: Rio on another Windows computer, in a window of its own. The page comes from the PC that runs Rio, which made its own
-// certificate. The first time, the user compares its safety code with the one Rio shows; from then on only that certificate is accepted.
+// RioFlow Companion: RioFlow on another Windows computer, in a window of its own. The page comes from the PC that runs RioFlow, which made its own
+// certificate. The first time, the user compares its safety code with the one RioFlow shows; from then on only that certificate is accepted.
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -14,9 +14,9 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly: System.Reflection.AssemblyTitle("Rio Companion")]
+[assembly: System.Reflection.AssemblyTitle("RioFlow Companion")]
 [assembly: System.Reflection.AssemblyCompany("Arcsteel Reactor Studios")]
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
 
 class Companion : Form
 {
@@ -38,7 +38,7 @@ class Companion : Form
 
     Companion()
     {
-        Text = "Rio Companion";
+        Text = "RioFlow Companion";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(1180, 780);
@@ -54,9 +54,9 @@ class Companion : Form
         FlowLayoutPanel box = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
         FlowLayoutPanel buttons = new FlowLayoutPanel { AutoSize = true };
         buttons.Controls.AddRange(new Control[] { go, yes, no });
-        Label title = Words("Rio Companion");
+        Label title = Words("RioFlow Companion");
         title.Font = new Font("Segoe UI Semibold", 18);
-        box.Controls.AddRange(new Control[] { title, Words("The address of the PC that runs Rio. On that PC, open Rio's settings, then Advanced, and press “Connect a computer”."), address, about, code, buttons });
+        box.Controls.AddRange(new Control[] { title, Words("The address of the PC that runs RioFlow. On that PC, open RioFlow's settings, then Advanced, and press “Connect a computer”."), address, about, code, buttons });
         start.Controls.Add(box);
         EventHandler middle = delegate { box.Location = new Point(Math.Max(12, (start.Width - box.Width) / 2), Math.Max(12, (start.Height - box.Height) / 3)); };
         start.Resize += middle;
@@ -115,12 +115,12 @@ class Companion : Form
         try { offered = await Fingerprint(pc); }
         catch (Exception)
         {
-            Ask("The PC doesn't answer. Check that it is on and awake with Rio running, and that this computer is on the same network. Away from home, Tailscale must be on here and on the PC.");
+            Ask("The PC doesn't answer. Check that it is on and awake with RioFlow running, and that this computer is on the same network. Away from home, Tailscale must be on here and on the PC.");
             return;
         }
         if (offered == pin) { await Open(); return; }
-        Ask((pin == "" ? "" : "This is another PC, or Rio was reinstalled there. ")
-            + "Rio shows a safety code under “Connect a computer” on the PC. Is it the same as this one? If it isn't, or you can't see one, choose No.");
+        Ask((pin == "" ? "" : "This is another PC, or RioFlow was reinstalled there. ")
+            + "RioFlow shows a safety code under “Connect a computer” on the PC. Is it the same as this one? If it isn't, or you can't see one, choose No.");
         code.Text = Group(offered);
         code.Visible = yes.Visible = no.Visible = true;
         go.Visible = address.Enabled = false;
@@ -155,7 +155,7 @@ class Companion : Form
 
     async Task Open()
     {
-        about.Text = "Opening Rio…";
+        about.Text = "Opening RioFlow…";
         code.Visible = yes.Visible = no.Visible = false;
         try
         {
@@ -178,14 +178,14 @@ class Companion : Form
                 core.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs e)
                 {
                     if (e.IsSuccess) { start.Visible = false; web.Visible = true; web.BringToFront(); web.Focus(); }
-                    else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) Ask("Rio's page didn't open (" + e.WebErrorStatus + "). Try again.");
+                    else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) Ask("RioFlow's page didn't open (" + e.WebErrorStatus + "). Try again.");
                 };
             }
             await web.CoreWebView2.ClearServerCertificateErrorActionsAsync();     // an earlier PC's certificate isn't trusted any more
             web.CoreWebView2.Navigate(pc.AbsoluteUri);
         }
         catch (WebView2RuntimeNotFoundException) { Ask("This computer needs Microsoft Edge WebView2. Windows 11 has it. On Windows 10, get the Evergreen version from Microsoft's website, then try again."); }
-        catch (Exception e) { Ask("Rio's window couldn't open: " + e.Message); }
+        catch (Exception e) { Ask("RioFlow's window couldn't open: " + e.Message); }
     }
 
     bool Ours(string url)

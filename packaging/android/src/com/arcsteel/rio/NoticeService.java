@@ -23,18 +23,18 @@ import java.io.InputStream;
 
 import javax.net.ssl.HttpsURLConnection;
 
-/** Rio's messages while the app is closed. It keeps one request open at the PC (/api/notices), which answers when Rio has something to say. */
+/** RioFlow's messages while the app is closed. It keeps one request open at the PC (/api/notices), which answers when RioFlow has something to say. */
 public class NoticeService extends Service {
     private static final String QUIET = "connection", LOUD = "messages";
     private static final int ONGOING = 1;
-    static volatile boolean appOpen;                       // then the app itself shows what Rio is doing
+    static volatile boolean appOpen;                       // then the app itself shows what RioFlow is doing
     private volatile boolean stopped;
     private volatile HttpsURLConnection waiting;
     private final Object pause = new Object();
     private Link link;
     private ConnectivityManager.NetworkCallback network;
 
-    /** Start it if the phone is connected to a Rio, the user wants messages, and Android lets the app show them. */
+    /** Start it if the phone is connected to a RioFlow, the user wants messages, and Android lets the app show them. */
     static void start(Context context) {
         Link link = new Link(context);
         if (link.saved("key").isEmpty() || link.saved("quiet").equals("yes") || !allowed(context)) return;
@@ -53,9 +53,9 @@ public class NoticeService extends Service {
         NotificationChannel quiet = new NotificationChannel(QUIET, "Connection to your PC", NotificationManager.IMPORTANCE_MIN);
         quiet.setShowBadge(false);
         shade.createNotificationChannel(quiet);
-        shade.createNotificationChannel(new NotificationChannel(LOUD, "Messages from Rio", NotificationManager.IMPORTANCE_HIGH));
+        shade.createNotificationChannel(new NotificationChannel(LOUD, "Messages from RioFlow", NotificationManager.IMPORTANCE_HIGH));
         startForeground(ONGOING, new Notification.Builder(this, QUIET).setSmallIcon(R.drawable.ic_notice)
-            .setContentTitle("Rio can message you").setContentText("Connected to your PC in the background").setContentIntent(opens("", 0)).setOngoing(true).build());
+            .setContentTitle("RioFlow can message you").setContentText("Connected to your PC in the background").setContentIntent(opens("", 0)).setOngoing(true).build());
         network = new ConnectivityManager.NetworkCallback() {     // home Wi-Fi to mobile data and back: don't wait for the old line to time out
             @Override
             public void onAvailable(Network n) { again(); }

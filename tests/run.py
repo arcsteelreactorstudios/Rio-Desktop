@@ -1,6 +1,6 @@
-"""Run all of Rio's tests: .venv\\Scripts\\python.exe tests\\run.py [name ...]
+"""Run all of RioFlow's tests: .venv\\Scripts\\python.exe tests\\run.py [name ...]
 
-Each test gets its own empty Rio home in a temporary folder and made-up data. None of them touches your chats, your
+Each test gets its own empty RioFlow home in a temporary folder and made-up data. None of them touches your chats, your
 settings, your model server or the graphics card. They run next to each other and take about a minute.
 """
 import concurrent.futures as cf
@@ -13,11 +13,11 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 TOP = Path(tempfile.mkdtemp(prefix="rio-tests-"))
-TESTS = {                                      # name: arguments ({h}: its Rio home, {o}: a folder for pictures)
+TESTS = {                                      # name: arguments ({h}: its RioFlow home, {o}: a folder for pictures)
     "accounts": ["{h}", "{o}"], "first_run": ["{h}"], "models": ["{h}"], "compacting": ["{h}"], "questions": ["{h}"],
     "long_jobs": ["{h}"], "lost_line": ["{h}"], "two_chats": ["{h}"], "documents_read": ["{h}"], "planned": ["{h}"],
     "by_itself": ["{h}"], "other_apps": ["{h}"], "attack": ["{h}", "{o}"], "agents pc": ["{h}", "pc", "{o}"], "agents phone": ["{h}", "phone", "{o}"], "voice pc": ["{h}", "pc", "{o}"], "voice phone": ["{h}", "phone", "{o}"], "scrolling pc": ["{h}", "pc", "{o}"], "scrolling phone": ["{h}", "phone", "{o}"], "new_screens": ["{h}", "{o}"],
-    "catalogue": ["{h}", "{o}"], "growing": ["{h}"], "people": ["{h}", "{o}"], "kali_on": ["{h}"], "rewind": ["{h}", "{o}"], "companion": ["{h}", "{o}"],
+    "catalogue": ["{h}", "{o}"], "growing": ["{h}"], "people": ["{h}", "{o}"], "kali_on": ["{h}"], "rewind": ["{h}", "{o}"], "first_model pc": ["{h}", "pc", "{o}"], "first_model phone": ["{h}", "phone", "{o}"], "companion": ["{h}", "{o}"],
     "browser_pane pc": ["{h}", "pc", "{o}"], "browser_pane phone": ["{h}", "phone", "{o}"],
     "screens pc": ["{h}", "pc", "{o}"], "screens phone": ["{h}", "phone", "{o}"],
 }
@@ -27,6 +27,9 @@ def run(name: str) -> tuple[str, bool, float, str]:
     home, out = TOP / name.replace(" ", "-"), TOP / (name.replace(" ", "-") + "-out")
     home.mkdir()
     out.mkdir()
+    if name.split()[0] != "first_model":       # someone who has Rio 9B from an older version; no test loads it
+        (home / "models").mkdir()
+        (home / "models" / "rio-9b-q4_k_m.gguf").touch()
     args = [a.format(h=home.as_posix(), o=out.as_posix()) for a in TESTS[name]]
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONPATH": str(HERE.parent)}
     env.pop("RIO_HOME", None)

@@ -1,4 +1,4 @@
-"""The new screens at PC and phone size, with a made-up Rio home and made-up accounts."""
+"""The new screens at PC and phone size, with a made-up RioFlow home and made-up accounts."""
 import json
 import os
 import sys

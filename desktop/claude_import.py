@@ -1,7 +1,7 @@
-"""The tools and skills the user already set up in Claude on this PC, so Rio can use them too.
+"""The tools and skills the user already set up in Claude on this PC, so RioFlow can use them too.
 
 They live in four places: Claude Desktop's config, the extensions installed inside Claude Desktop, Claude Code's
-config (~/.claude.json), and Claude Code's skills and plugins. Rio only reads them, never changes them. One switch
+config (~/.claude.json), and Claude Code's skills and plugins. RioFlow only reads them, never changes them. One switch
 turns all of it on: the "use_claude_desktop_mcp" setting (Settings > Tools).
 """
 from __future__ import annotations
@@ -85,7 +85,7 @@ def _extensions() -> dict:
         for key, option in (m.get("user_config") or {}).items():
             value = (saved.get("userConfig") or {}).get(key, option.get("default"))
             if value is not None and not (option.get("sensitive") and key in (saved.get("userConfig") or {})):
-                known[f"user_config.{key}"] = value                   # secrets are locked by Claude: Rio can't read them
+                known[f"user_config.{key}"] = value                   # secrets are locked by Claude: RioFlow can't read them
         spec = _fill({k: run[k] for k in ("command", "args", "env") if k in run}, known)
         if spec.get("command"):
             specs[name] = {**spec, "_about": str(m.get("description") or "")[:160]}

@@ -1,16 +1,16 @@
 "use strict";
-/* Settings > Tools: the tools Rio made for itself. Look at them, change, try, add or delete them. */
+/* Settings > Tools: the tools RioFlow made for itself. Look at them, change, try, add or delete them. */
 
 const TOOL_LANGS = { python: "Python", powershell: "PowerShell", bash: "Bash", javascript: "JavaScript (Node.js)" };
 function ownToolCards() {
   const all = S.state.own_tools, here = !S.state.on_phone;
-  return [el("h3", { style: "margin:20px 0 8px;font-size:14px" }, "Tools Rio made"),
-    all.length ? "" : el("p", { class: "muted", style: "font-size:12.5px;margin:0" }, "None yet. Ask Rio in Code mode, for example: “Make yourself a tool that opens ChatGPT with a question. Try it, then save it.”"),
+  return [el("h3", { style: "margin:20px 0 8px;font-size:14px" }, "Tools RioFlow made"),
+    all.length ? "" : el("p", { class: "muted", style: "font-size:12.5px;margin:0" }, "None yet. Ask RioFlow in Code mode, for example: “Make yourself a tool that opens ChatGPT with a question. Try it, then save it.”"),
     ...all.map(t => el("div", { class: "card" }, el("div", { class: "top" }, el("span", { class: "nm" }, t.name), el("span", { class: "tag" }, TOOL_LANGS[t.language]),
       t.missing.length ? el("span", { class: "tag warn" }, "needs a key") : null, el("span", { class: "grow" }),
       here ? el("button", { class: "btn sm", onclick: () => ownToolForm(t.name) }, "Edit") : null,
       el("button", { class: "btn sm", onclick: async () => {
-        if (!await ask({ title: `Delete the tool “${t.name}”?`, text: "Rio can't use it any more. This can't be undone.", ok: "Delete", danger: true })) return;
+        if (!await ask({ title: `Delete the tool “${t.name}”?`, text: "RioFlow can't use it any more. This can't be undone.", ok: "Delete", danger: true })) return;
         try { await api(`/tools/${t.name}`, { method: "DELETE" }); } catch (e) { toast(e.message, true); }
         await refreshState(); openSettings("mcp");
       } }, "Delete")), el("div", { class: "muted", style: "font-size:12.5px;margin-top:4px" }, t.about))),
@@ -43,7 +43,7 @@ async function ownToolForm(name) {
   };
   const missing = S.state.own_tools.find(x => x.name === name)?.missing || [];
   modal([el("div", { class: "m-head" }, name ? "Edit tool" : "New tool", el("span", { class: "grow" }), el("button", { class: "icon-btn", onclick: closeModal }, icon("i-close"))),
-    el("div", { class: "m-content" }, el("div", { class: "row2" }, field("Name", nm), field("Language", lang)), field("What it does", about, "Rio reads this to know when to use it."),
+    el("div", { class: "m-content" }, el("div", { class: "row2" }, field("Name", nm), field("Language", lang)), field("What it does", about, "RioFlow reads this to know when to use it."),
       field("What it takes", args, "One per line: name, colon, what it is for."), field("Code", code, "It gets these as JSON on standard input, and what it prints is the answer."),
       field("Keys it needs", keys, "Only the names. The keys themselves are kept in Windows Credential Manager and reach the tool as environment variables."),
       ...t.keys.map(k => { const v = el("input", { type: "password", autocomplete: "off", placeholder: missing.includes(k) ? "not entered yet" : "saved. Type here to replace it" });

@@ -23,7 +23,7 @@ keyring.delete_password = lambda s, n: st.pop((s, n))
 sys.modules["keyring"], sys.modules["keyring.errors"] = keyring, keyring.errors
 from pathlib import Path
 
-# what an older Rio left behind: a chat without an owner, and a device without a person
+# what an older RioFlow left behind: a chat without an owner, and a device without a person
 Path(H, "chats").mkdir(parents=True)
 Path(H, "chats", "aaaaaaaaaaaa.json").write_text(json.dumps({"id": "aaaaaaaaaaaa", "title": "ADMINTITLE", "created": 1, "updated": time.time(), "provider": "rio", "model": "rio", "cwd": H,
     "messages": [{"role": "user", "content": "ADMINSECRET plans"}, {"role": "assistant", "content": "ok"}], "todos": [], "effort": "low", "mode": "chat"}))
@@ -41,7 +41,7 @@ phone._key = "P" * 43
 phone.addresses = lambda: {"home": "192.0.2.7", "away": ""}
 config.update(introduction="done", learn=False, permission_mode="auto", mode="code", instructions="ADMININSTRUCTIONS", default_cwd=H,
               providers=[{"id": "cloud", "preset": "x", "label": "Cloud", "kind": "openai", "base_url": "https://cloud.example/v1", "models": ["big"], "launch": ""}])
-identity.put("user_name", "ADMINNAME"); identity.put("ai_name", "Rio"); identity.put("personality", "ADMINSOUL")
+identity.put("user_name", "ADMINNAME"); identity.put("ai_name", "RioFlow"); identity.put("personality", "ADMINSOUL")
 memory.add("ADMINFACT about boats")
 bad = 0
 
@@ -144,7 +144,7 @@ fill = lambda p, cid: re.sub(r"\{[^}]+\}", "x", p.replace("{cid}", cid))
 got = [(m, p, w, A.request(m, fill(p, w), json={} if m != "GET" else None).status_code) for m, p in of_chat for w in ("aaaaaaaaaaaa", b, "AAAAAAAAAAAA", b.upper(), "ffffffffffff")]
 ok(f"Ana gets into none of the others' chats ({len(got)} tries)", len(of_chat) >= 20 and all(s in (403, 404) for *_, s in got), [g for g in got if g[3] not in (403, 404)])
 got = [(m, p, admin.request(m, fill(p, b), json={} if m != "GET" else None).status_code) for m, p in of_chat]
-ok("the admin's Rio doesn't open theirs either", all(s == 404 for *_, s in got), got)
+ok("the admin's RioFlow doesn't open theirs either", all(s == 404 for *_, s in got), got)
 ok("and nothing was changed", before == (Path(H, "chats", "aaaaaaaaaaaa.json").read_bytes(), Path(H, "chats", f"{b}.json").read_bytes()))
 shut = [(m, p, A.request(m, fill(p, a), json={} if m != "GET" else None).status_code) for m, p in routes if p not in OPEN and not people.may(m, fill(p, a))]
 ok(f"{len(shut)} of {len(routes)} doors are the admin's alone", len(shut) > 60 and all(s == 403 for *_, s in shut), [x for x in shut if x[2] != 403])
@@ -175,7 +175,7 @@ steps = [[("Bash", {"command": f"echo x > {SHELLED.as_posix()}"}), ("Read", {"fi
 out = talk(A, a, "do it all", *steps)
 run = engine.RUNS[a]
 ok("asked for anyway: all refused, and nothing shown on the way", len(out) == 15 and all('"error"' in x for x in out) and "FILESECRET" not in json.dumps(run.events, default=str) and not any(e["type"] == "approval" for e in run.events)
-   and victim.read_text() == "FILESECRET" and not SHELLED.exists() and identity.get("ai_name") == "Rio", out)
+   and victim.read_text() == "FILESECRET" and not SHELLED.exists() and identity.get("ai_name") == "RioFlow", out)
 out = talk(A, a, "my things", [("save_memory", {"fact": "Ana has a red bike"}), ("recall_memory", {"query": "secret boats bike"}), ("forget_memory", {"text": "ADMINFACT"})])
 ok("their memory is theirs", "red bike" in out[1] and "ADMIN" not in out[1] and "BEN" not in out[1] and "red bike" not in json.dumps(memory.load()) and any("ADMINFACT" in f["text"] for f in memory.load()), out)
 out = tools.run(tools.ToolContext("aaaaaaaaaaaa", H, print), "recall_memory", {"query": "secret bike"})[0]
@@ -206,7 +206,7 @@ ok("their drawing opens for them alone", "ANADRAWING" in A.get(f"/api/artifacts/
 # ---- messages and learning
 n0 = notices.latest()
 engine.RUNS.clear(); w = notices.Watcher(); w.look(True)
-notices.push("done", "Rio has finished", "Mine", a); notices.push("needs", "For the admin", "x", "aaaaaaaaaaaa"); notices.push("done", "Model ready", "x")
+notices.push("done", "RioFlow has finished", "Mine", a); notices.push("needs", "For the admin", "x", "aaaaaaaaaaaa"); notices.push("done", "Model ready", "x")
 ok("messages go to whose they are", [n["text"] for n in A.get(f"/api/notices?after={n0}").json()["items"]] == ["Mine"] and B.get(f"/api/notices?after={n0}").json()["items"] == []
    and [n["title"] for n in admin.get(f"/api/notices?after={n0}").json()["items"]] == ["For the admin", "Model ready"] and len(notices.since(n0)) == 2)
 learn._keep(json.dumps({"facts": ["The user plays chess on Sundays"], "manner": "likes long poems"}), ana)
@@ -293,7 +293,7 @@ with sync_playwright() as p:
         ok(f"{part}: it answers", wait(m, lambda: "fine" in m.inner_text("#transcript")), m.inner_text("#transcript"))
         m.screenshot(path=O + f"/member-{part}.png")
         m.evaluate("modelMenu($('#composerModel'))")
-        ok(f"{part}: the model menu", "Rio" in m.inner_text("#menu") and "prompt" not in m.inner_text("#menu") and "Cloud" not in m.inner_text("#menu"), m.inner_text("#menu"))
+        ok(f"{part}: the model menu", "Rio 9B" in m.inner_text("#menu") and "prompt" not in m.inner_text("#menu") and "Cloud" not in m.inner_text("#menu"), m.inner_text("#menu"))
         m.evaluate("hideMenu();phoneSheet()")
         ok(f"{part}: the options", "Control this PC" not in m.inner_text("#modalCard") and "Memory" in m.inner_text("#modalCard"))
         m.evaluate("memoryModal()"); m.wait_for_timeout(300)

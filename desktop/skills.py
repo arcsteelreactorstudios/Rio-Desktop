@@ -1,6 +1,6 @@
 """Skills: written instructions for a kind of job, which the model reads when it does one.
 
-Rio's own are in RIO_HOME/skills/<name>/SKILL.md, saved by the model (save_skill) or by hand. Those set up in Claude on
+RioFlow's own are in RIO_HOME/skills/<name>/SKILL.md, saved by the model (save_skill) or by hand. Those set up in Claude on
 this PC come along too (desktop/claude_import.py).
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ def own() -> dict[str, dict]:
 
 
 def every() -> dict[str, dict]:
-    """{name: {"about", "file"}}; Rio's own come first when two have the same name."""
+    """{name: {"about", "file"}}; RioFlow's own come first when two have the same name."""
     return {**claude_import.skills(), **own()}
 
 

@@ -2,7 +2,7 @@
 
 Search and downloads use Hugging Face's public API, without an account. Every file is taken at one exact version of its
 repository and checked against the SHA-256 published there. Downloaded models are run by desktop/runtime.py, which holds
-one model at a time, in place of Rio's own.
+one model at a time, in place of RioFlow's own.
 
 "Known publisher" says who made the file, not how good the model is: nobody tests that.
 """
@@ -30,6 +30,11 @@ PUBLISHERS = {p.lower() for p in (
     "Qwen", "google", "meta-llama", "mistralai", "microsoft", "nvidia", "deepseek-ai", "openai", "ibm-granite", "LiquidAI",
     "HuggingFaceTB", "allenai", "zai-org", "moonshotai", "CohereLabs", "tiiuae", "ggml-org", "unsloth", "bartowski",
     "lmstudio-community", "mradermacher", "TheBloke", "ISTA-DASLab", "howlow3")}
+# offered first to someone who has no model yet: made by well known labs, with tools, in sizes from an old laptop to a big PC
+SUGGESTED = {"unsloth/Qwen3.5-9B-GGUF": "A good all-rounder for most PCs.",
+             "unsloth/gemma-4-12b-it-GGUF": "Google's model. A little bigger, good at writing.",
+             "unsloth/Qwen3.6-35B-A3B-GGUF": "The most capable of these. Needs a lot of memory.",
+             "unsloth/Qwen3.5-4B-GGUF": "Small and quick, also on older PCs."}
 SHOWN = 24
 KEEP_FREE = 10e9                       # disk space that downloads leave alone: Windows needs room
 SPLIT = re.compile(r"^(?P<stem>.+?)(?:-(?P<n>\d{5})-of-(?P<of>\d{5}))?\.gguf$", re.I)
@@ -76,7 +81,7 @@ def fit(size: int, name: str, arch: str = "") -> str:
 
 
 def knows(arch: str) -> bool:
-    """Whether Rio's engine can run this kind of model: the names are in its library."""
+    """Whether RioFlow's engine can run this kind of model: the names are in its library."""
     if not arch:
         return True                                            # not said: found out when the download starts
     if arch not in _known:
@@ -155,26 +160,36 @@ def search(query: str = "", everyone: bool = False) -> list[dict]:
     found = _ask(f"models?filter=gguf&sort={sort}&limit=100&{FIELDS}" + (f"&search={quote(query, safe='')}" if query else ""))
     rows = []
     for m in found:
-        owner, info = m["id"].split("/")[0], m.get("gguf") or {}
-        known = owner.lower() in PUBLISHERS
-        if (known or everyone) and m.get("pipeline_tag") not in OTHER_KINDS:
-            arch = info.get("architecture") or ""
-            rows.append({"id": m["id"], "owner": owner, "name": m["id"].split("/")[1], "known": known, "gated": bool(m.get("gated")),
-                         "downloads": m.get("downloads", 0), "likes": m.get("likes", 0), "runs": knows(arch),
-                         "context": info.get("context_length") or 0, "_sha": m["sha"], "_arch": arch})
-    rows = rows[:SHOWN]
-
-    def fill(row: dict) -> dict:
-        sha, arch = row.pop("_sha"), row.pop("_arch")
-        try:
-            all_ = [] if row["gated"] else _versions(row["id"], sha, arch)
-        except (RuntimeError, ValueError):
-            all_ = []
-        row["versions"] = [{k: v[k] for k in ("file", "size", "quant", "fit")} for v in all_]
-        row["best"] = _best(all_)
-        return row
+        if (everyone or m["id"].split("/")[0].lower() in PUBLISHERS) and m.get("pipeline_tag") not in OTHER_KINDS:
+            rows.append(m)
     with cf.ThreadPoolExecutor(8) as pool:
-        return [r for r in pool.map(fill, rows) if r["versions"] or r["gated"]]
+        return [r for r in pool.map(_row, rows[:SHOWN]) if r["versions"] or r["gated"]]
+
+
+def _row(m: dict) -> dict:
+    """What the page shows of a model on Hugging Face."""
+    (owner, name), info, gated = m["id"].split("/"), m.get("gguf") or {}, bool(m.get("gated"))
+    arch = info.get("architecture") or ""
+    try:
+        all_ = [] if gated else _versions(m["id"], m["sha"], arch)
+    except (RuntimeError, ValueError):
+        all_ = []
+    return {"id": m["id"], "owner": owner, "name": name, "known": owner.lower() in PUBLISHERS, "gated": gated,
+            "downloads": m.get("downloads", 0), "likes": m.get("likes", 0), "runs": knows(arch), "context": info.get("context_length") or 0,
+            "versions": [{k: v[k] for k in ("file", "size", "quant", "fit")} for v in all_], "best": _best(all_)}
+
+
+def suggested() -> list[dict]:
+    """A few models for a first choice, the ones that run well on this PC first. None that only fits when shrunk to 1 or 2 bits: it answers badly."""
+    def one(repo: str) -> dict | None:
+        try:
+            row = _row(_ask(f"models/{repo}?{FIELDS}"))
+        except ValueError:                                     # its maker took it away
+            return None
+        best = next((v for v in row["versions"] if v["file"] == row["best"]), None)
+        return {**row, "about": SUGGESTED[repo], "fit": best["fit"]} if best and best["fit"] != "big" and row["runs"] and not re.search(r"Q[12]", best["quant"]) else None
+    with cf.ThreadPoolExecutor(4) as pool:
+        return sorted(filter(None, pool.map(one, SUGGESTED)), key=lambda r: r["fit"] != "good")
 
 
 # ===================================================================== downloads
@@ -199,6 +214,11 @@ def path(mid: str) -> Path:
     """The file the engine opens: the first part, when there are several."""
     item = next((i for i in _load() if i["id"] == mid and i["state"] == "ready"), None)
     file = item and FOLDER / mid / item["parts"][0]["name"]
+    if not mid:
+        raise RuntimeError("There is no model yet. Choose one under Models.")
+    if not item and (coming := next((i for i in _load() if i["id"] == mid), None)):
+        done = int(100 * _done(coming) / coming["size"])
+        raise RuntimeError(f"{mid} isn't ready: {done}% is downloaded. You can talk to it when it's all here. Its progress is under Models.")
     if not file or not file.is_file():
         raise RuntimeError(f"{mid} is no longer on this PC. Pick another model, or download it again under Models.")
     return file
@@ -251,7 +271,7 @@ def get(repo: str, file: str) -> dict:
     details = info.get("gguf") or {}
     arch = details.get("architecture") or ""
     if not knows(arch):
-        raise ValueError(f"Rio's engine can't run this kind of model yet ({arch}).")
+        raise ValueError(f"RioFlow's engine can't run this kind of model yet ({arch}).")
     version = next((v for v in _versions(repo, info["sha"], arch) if v["file"] == file), None)
     if not version:
         raise ValueError("That version is no longer there. Search again.")
@@ -266,7 +286,7 @@ def get(repo: str, file: str) -> dict:
             raise ValueError("You already have this one.")
         waiting = sum(i["size"] - _done(i) for i in items if i["state"] != "ready")
         if shutil.disk_usage(config.HOME).free < version["size"] + waiting + KEEP_FREE:
-            raise ValueError(f"There isn't enough free space: this needs {version['size'] / 1e9:.0f} GB, and Rio leaves 10 GB free for Windows.")
+            raise ValueError(f"There isn't enough free space: this needs {version['size'] / 1e9:.0f} GB, and RioFlow leaves 10 GB free for Windows.")
         mid = re.sub(r"[^\w.-]+", "-", file.split("/")[-1])
         if mid == "rio" or any(i["id"].lower() == mid.lower() for i in items):
             mid = f"{repo.split('/')[0]}-{mid}"
@@ -327,7 +347,7 @@ def set_context(mid: str, size: int):
 
 
 def after_restart():
-    """Rio was closed in the middle of a download: go on with it."""
+    """RioFlow was closed in the middle of a download: go on with it."""
     with _lock:
         for i in _load():
             if i["state"] in ("downloading", "checking"):
@@ -359,7 +379,7 @@ def _worker():
                 else:
                     _change(item["id"], state="ready")
                     from desktop import notices                 # here: it needs the runtime, which needs this file
-                    notices.push("done", "Model ready", f"{item['id']} is downloaded. Pick it under the message box.")
+                    notices.push("done", "Model ready", f"{item['id']} is downloaded. " + ("You can start talking." if config.default_model()["model"] == item["id"] else "Pick it under the message box."))
             except (requests.RequestException, OSError) as exc:
                 _change(item["id"], state="paused", error="There is no more room on the disk." if getattr(exc, "errno", 0) == 28
                         else "The connection was lost. Press Continue: what is here already is kept.")
@@ -434,13 +454,13 @@ def _again(failed: int, stop: threading.Event) -> int:
 
 
 def _check_kind(item: dict, start: bytes):
-    """The first bytes say what kind of model it is: stop before gigabytes of one that Rio can't run."""
+    """The first bytes say what kind of model it is: stop before gigabytes of one that RioFlow can't run."""
     facts = header(start)
     if not facts:
-        raise RuntimeError("This isn't a model file that Rio can use.")
+        raise RuntimeError("This isn't a model file that RioFlow can use.")
     arch = facts.get("general.architecture", "")
     if not knows(arch):
-        raise RuntimeError(f"Rio's engine can't run this kind of model yet ({arch}).")
+        raise RuntimeError(f"RioFlow's engine can't run this kind of model yet ({arch}).")
     most = facts.get(f"{arch}.context_length")
     if isinstance(most, int) and most > 0:
         item.update(most=most, context=min(most, config.DOWNLOADED_CONTEXT))

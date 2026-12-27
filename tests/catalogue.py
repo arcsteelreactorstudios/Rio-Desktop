@@ -117,7 +117,7 @@ RUNTIME._pick_device = lambda exe: (None, 0)
 real_args = RUNTIME.downloaded_args
 RUNTIME.args = lambda exe, model, port, mtp=True: [sys.executable, __file__, "engine", str(port), "rio", "-c", "1"]
 RUNTIME.downloaded_args = lambda exe, model, port: [sys.executable, __file__, "engine", str(port), RUNTIME.model, *real_args(exe, model, port)[1:]]
-RUNTIME._ensure_model = lambda: "rio.gguf"
+RUNTIME._rio_file = lambda: "rio.gguf"
 phone._key = "P" * 43
 config.update(introduction="done", learn=False, permission_mode="ask", user_name="Zed", mode="chat")
 c = TestClient(server.app, base_url="http://127.0.0.1", headers={"x-rio-token": server.TOKEN})
@@ -165,7 +165,7 @@ ok("a kind the engine can't run stops at once", until(lambda: mine()["odd-Q4_K_M
 catalogue.knows = real
 items = config.downloads(); items.append({**items[0], "id": "half", "file": "tiny-Q8_0", "state": "downloading", "size": 1, "parts": []}); config.save_downloads(items)
 catalogue.after_restart()
-ok("goes on after Rio was closed", until(lambda: mine()["half"]["state"] == "ready"), mine()["half"])
+ok("goes on after RioFlow was closed", until(lambda: mine()["half"]["state"] == "ready"), mine()["half"])
 ok("deleting", c.delete("/api/catalogue/half").status_code == 200 and "half" not in mine() and c.delete("/api/catalogue/nope").status_code == 404)
 
 # ---------------------------------------------------------------- running, one at a time
@@ -188,7 +188,7 @@ ok("with its own settings", all(x in arg for x in ("--jinja", "32768")) and "--c
 b, said = chat("split-Q4_K_M")
 ok("another takes its place, never beside it", said == "I am split-Q4_K_M" and first.poll() is not None, said)
 _, said = chat("rio", "rio")
-ok("Rio's own model comes back the same way", said == "I am rio" and RUNTIME.model == "rio", said)
+ok("RioFlow's own model comes back the same way", said == "I am rio" and RUNTIME.model == "rio", said)
 ok("the first chat still works", say(a) == "I am tiny-Q4_K_M")
 ok("context size", c.post("/api/providers/downloads/context", json={"size": 16384, "model": "tiny-Q4_K_M"}).json() == {"size": 16384, "max": 65536} and say(a) and "16384" in RUNTIME.proc.args
    and c.post("/api/providers/downloads/context", json={"size": 99999999, "model": "tiny-Q4_K_M"}).status_code == 400)
@@ -202,7 +202,7 @@ c.patch("/api/models", json={"provider": "downloads", "model": "split-Q4_K_M", "
 ok("can be the default", config.default_model()["model"] == "split-Q4_K_M")
 say(b); c.delete("/api/catalogue/split-Q4_K_M")
 ok("deleting a loaded one lets go of it first", RUNTIME.proc is None and not (catalogue.FOLDER / "split-Q4_K_M").exists() and config.default_model()["provider"] == "rio")
-ok("its chat still opens and says what is wrong", c.get(f"/api/chats/{b}").status_code == 200 and (say(b), "no longer on this PC" in RUNTIME.status["message"])[1], RUNTIME.status)
+ok("its chat still opens and says what is wrong", c.get(f"/api/chats/{b}").status_code == 200 and "no longer on this PC" in (say(b), str(engine.RUNS[b].events))[1], engine.RUNS[b].events)
 ok("the built-in ones can't be edited", c.delete("/api/providers/downloads").status_code == 400)
 
 # ---------------------------------------------------------------- the window, on the PC and on a phone

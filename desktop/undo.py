@@ -1,4 +1,4 @@
-"""Going back on file changes: before Rio writes or edits a file, the file as it was is kept per chat in RIO_HOME/undo.
+"""Going back on file changes: before RioFlow writes or edits a file, the file as it was is kept per chat in RIO_HOME/undo.
 
 Only the Write and Edit tools go through here. What a command changes can't be undone this way.
 """
@@ -26,7 +26,7 @@ def _hash(path: Path) -> str:
 
 
 def _index(chat_id: str) -> list[dict]:
-    """[{"path", "copy" ("" = the file didn't exist), "after": what Rio left behind}], oldest first."""
+    """[{"path", "copy" ("" = the file didn't exist), "after": what RioFlow left behind}], oldest first."""
     try:
         return json.loads((DIR / chat_id / "index.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -64,7 +64,7 @@ def change(chat_id: str, path: Path, write) -> None:
 
 
 def steps(chat_id: str) -> dict[str, int]:
-    """How many of Rio's changes to each file can be undone."""
+    """How many of RioFlow's changes to each file can be undone."""
     out: dict[str, int] = {}
     for e in _index(chat_id):
         out[e["path"]] = out.get(e["path"], 0) + 1
@@ -72,7 +72,7 @@ def steps(chat_id: str) -> dict[str, int]:
 
 
 def back(chat_id: str, path: str, anyway: bool = False) -> dict:
-    """Take back Rio's last change to this file. When someone changed it since, that needs `anyway`."""
+    """Take back RioFlow's last change to this file. When someone changed it since, that needs `anyway`."""
     with _lock:
         index = _index(chat_id)
         entry = next((e for e in reversed(index) if e["path"] == str(Path(path).resolve())), None)
@@ -88,7 +88,7 @@ def back(chat_id: str, path: str, anyway: bool = False) -> dict:
             shutil.copyfile(DIR / chat_id / entry["copy"], file)
             (DIR / chat_id / entry["copy"]).unlink(missing_ok=True)
         else:
-            file.unlink(missing_ok=True)       # Rio had created it
+            file.unlink(missing_ok=True)       # RioFlow had created it
         index.remove(entry)
         _save(chat_id, index)
         return {"changed": False, "deleted": not entry["copy"], "left": steps(chat_id).get(entry["path"], 0)}

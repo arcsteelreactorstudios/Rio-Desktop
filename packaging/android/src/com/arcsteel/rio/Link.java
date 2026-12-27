@@ -23,7 +23,7 @@ import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
-/** The way to the user's own Rio: its saved addresses, key and certificate. Only that exact certificate is accepted. */
+/** The way to the user's own RioFlow: its saved addresses, key and certificate. Only that exact certificate is accepted. */
 final class Link {
     static final int PORT = 47615;
     private final SharedPreferences prefs;
@@ -40,7 +40,7 @@ final class Link {
         return prefs.edit();
     }
 
-    /** The first saved address where this user's own Rio answers: its certificate is checked before anything is sent. */
+    /** The first saved address where this user's own RioFlow answers: its certificate is checked before anything is sent. */
     String reachable() {
         String[] all = saved("hosts").isEmpty() ? new String[]{saved("host")} : saved("hosts").split(",");
         List<Future<Boolean>> tries = new ArrayList<>();
@@ -80,7 +80,7 @@ final class Link {
         ssl.init(null, new TrustManager[]{new X509TrustManager() {
             public void checkClientTrusted(X509Certificate[] c, String a) throws CertificateException { throw new CertificateException(); }
             public void checkServerTrusted(X509Certificate[] c, String a) throws CertificateException {
-                if (pin.isEmpty() || !pin.equals(sha256(c[0]))) throw new CertificateException("not this user's Rio");
+                if (pin.isEmpty() || !pin.equals(sha256(c[0]))) throw new CertificateException("not this user's RioFlow");
             }
             public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
         }}, null);

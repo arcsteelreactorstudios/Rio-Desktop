@@ -1,5 +1,5 @@
 "use strict";
-/* The side panel: details, Rio's browser, Sky Wave. */
+/* The side panel: details, RioFlow's browser, Sky Wave. */
 
 // ------------------------------------------------------------------ right pane
 function openPane(tab) {
@@ -9,7 +9,7 @@ function openPane(tab) {
   $("#togglePane .badge")?.remove(); $("#phoneMenu .badge")?.remove();
   selectTab(S.pane);
 }
-/** Rio started using the browser or Sky Wave: show it, but never over the chat on a phone, and not again after you closed it. */
+/** RioFlow started using the browser or Sky Wave: show it, but never over the chat on a phone, and not again after you closed it. */
 function offerPane(tab) {
   if (S.pane === tab) return;
   if (!narrow.matches && !S.paneOff && (!S.pane || S.pane === "env")) return openPane(tab);
@@ -30,7 +30,7 @@ function selectTab(tab) {
   if (tab === "env") refreshDetails().then(renderDetails);
 }
 $$(".tab").forEach(t => (t.onclick = () => selectTab(t.dataset.tab)));
-const hidePane = () => { S.paneOff = true; closePane(); };                    // you closed it, so Rio leaves it closed
+const hidePane = () => { S.paneOff = true; closePane(); };                    // you closed it, so RioFlow leaves it closed
 $("#togglePane").onclick = () => (S.pane ? hidePane() : openPane(S.tab));
 $("#closePane").onclick = hidePane;
 $("#widePane").onclick = () => {
@@ -193,7 +193,7 @@ bScreen.addEventListener("keydown", async e => {
   const key = e.key.toLowerCase(), short = SHORTCUTS[(e.ctrlKey ? "ctrl+" : "") + (e.altKey ? "alt+" : "") + key];
   if (e.ctrlKey && key === "v") return;                        // the paste event brings the text
   e.preventDefault();
-  if (key !== "escape") e.stopPropagation();                   // Rio's own shortcuts don't apply while you use the page
+  if (key !== "escape") e.stopPropagation();                   // RioFlow's own shortcuts don't apply while you use the page
   if (short) return short();
   const altGr = e.getModifierState("AltGraph"), mods = altGr ? [] : [e.ctrlKey && "Control", e.altKey && "Alt", e.metaKey && "Meta"].filter(Boolean);
   if (mods[0] === "Control" && (key === "c" || key === "x")) {
@@ -249,11 +249,11 @@ const samePath = p => p.replaceAll("/", "\\").toLowerCase();
 const undoable = p => Object.keys(S.details.undo || {}).some(k => samePath(k) === samePath(p));
 async function undoFile(p) {
   const f = base(p);
-  if (!await ask({ title: `Undo the last change to ${f}?`, text: "The file goes back to how it was before Rio last changed it. A file Rio made is removed.", ok: "Undo" })) return;
+  if (!await ask({ title: `Undo the last change to ${f}?`, text: "The file goes back to how it was before RioFlow last changed it. A file RioFlow made is removed.", ok: "Undo" })) return;
   try {
     let r = await api(`/chats/${S.chat.id}/undo`, { method: "POST", body: { path: p } });
     if (r.changed) {
-      if (!await ask({ title: `${f} was changed since`, text: "Something else changed this file after Rio did. Going back also loses those changes.", ok: "Go back anyway", danger: true })) return;
+      if (!await ask({ title: `${f} was changed since`, text: "Something else changed this file after RioFlow did. Going back also loses those changes.", ok: "Go back anyway", danger: true })) return;
       r = await api(`/chats/${S.chat.id}/undo`, { method: "POST", body: { path: p, anyway: true } });
     }
     toast(r.deleted ? `${f} was removed again` : `${f} is back to how it was`);
@@ -293,7 +293,7 @@ function renderDetails() {
   if (kb.setup || kb.busy) env.push(dRow("i-term", "KaliBridge", kaliState(kb)[0], kaliModal));
   const outs = [...S.details.outputs].reverse().map(p => el("button", { class: "d-row", title: p, onclick: () => api(`/chats/${S.chat.id}/open`, { method: "POST", body: { path: p } }).catch(e => toast(e.message, true)) },
     icon(extIcon(p)), el("span", { class: "d-l" }, base(p)),
-    undoable(p) ? el("span", { class: "d-act", title: "Undo Rio's last change to this file", onclick: e => { e.stopPropagation(); undoFile(p); } }, icon("i-undo", "ic sm")) : null,
+    undoable(p) ? el("span", { class: "d-act", title: "Undo RioFlow's last change to this file", onclick: e => { e.stopPropagation(); undoFile(p); } }, icon("i-undo", "ic sm")) : null,
     el("span", { class: "d-act", title: "Show in folder", onclick: e => { e.stopPropagation(); api(`/chats/${S.chat.id}/open`, { method: "POST", body: { path: p, reveal: true } }); } }, icon("i-folder", "ic sm"))));
   const shells = S.details.shells.map(s => el("div", { class: "d-row", title: s.command },
     icon("i-term"), el("span", { class: "d-l" }, s.command), el("span", { class: "d-v" }, s.status),
@@ -302,10 +302,10 @@ function renderDetails() {
     icon("rio-logo", "ic sm"), el("span", { class: "d-l" }, c.title), el("span", { class: "d-v" }, c.waiting ? "needs you" : c.active ? "working" : "stopped"))));
   box.textContent = "";
   box.append(dSection("Environment", env),
-    dSection("Connectors", mcp.length ? moreList("mcp", mcp, 3) : [el("div", { class: "d-empty" }, "Connect your email and other accounts, or give Rio a GitHub link and ask it to add a tool.")],
+    dSection("Connectors", mcp.length ? moreList("mcp", mcp, 3) : [el("div", { class: "d-empty" }, "Connect your email and other accounts, or give RioFlow a GitHub link and ask it to add a tool.")],
       el("button", { class: "d-link", onclick: () => openSettings("accounts") }, "Connect")));
   if (S.chat) {
-    box.append(dSection("Outputs", outs.length ? moreList("out", outs) : [el("div", { class: "d-empty" }, "Files Rio creates or edits show up here.")]),
-      dSection("Background tasks", shells.length ? moreList("sh", shells) : [el("div", { class: "d-empty" }, S.running ? "Rio is working on your message." : "None running.")]));
+    box.append(dSection("Outputs", outs.length ? moreList("out", outs) : [el("div", { class: "d-empty" }, "Files RioFlow creates or edits show up here.")]),
+      dSection("Background tasks", shells.length ? moreList("sh", shells) : [el("div", { class: "d-empty" }, S.running ? "RioFlow is working on your message." : "None running.")]));
   }
 }

@@ -1,4 +1,4 @@
-"""Rio turns KaliBridge on by itself when a job needs it and it is off. Docker and KaliBridge are made up: nothing real is started."""
+"""RioFlow turns KaliBridge on by itself when a job needs it and it is off. Docker and KaliBridge are made up: nothing real is started."""
 import json
 import os
 import sys
@@ -86,7 +86,7 @@ ok("not set up: the model isn't told about it", "turn_on_kalibridge" not in name
 config.update(kalibridge_dir=str(folder))
 config.MCP_FILE.write_text(json.dumps({"mcpServers": {"kali": {"command": sys.executable, "args": [str(FAKE), "exec", "kalibridge-server", "app.main"]}}}))
 HUB._start("kali", HUB.specs()["kali"])
-ok("off since Rio opened: no Kali tools, but a way to turn it on", "kali__run" not in names() and "turn_on_kalibridge" in names())
+ok("off since RioFlow opened: no Kali tools, but a way to turn it on", "kali__run" not in names() and "turn_on_kalibridge" in names())
 ok("not in Chat mode", "turn_on_kalibridge" not in names("chat"))
 ok("turning it on needs no approval", not tools.needs_approval("turn_on_kalibridge"))
 out, err = tools.run(ctx, "turn_on_kalibridge", {})

@@ -1,4 +1,4 @@
-"""What Rio does by itself: waking up, helpers, messages to the user, its own tools, artifacts. And signing in from another
+"""What RioFlow does by itself: waking up, helpers, messages to the user, its own tools, artifacts. And signing in from another
 computer. With a made-up model and a made-up key store."""
 import json
 import os
@@ -64,7 +64,7 @@ def fake(provider, model, system, messages, tools_, cancel, effort="medium"):
 
 
 providers.stream_turn = fake
-phone.serve = lambda: True                        # the installed Rio may be using the real address
+phone.serve = lambda: True                        # the installed RioFlow may be using the real address
 providers.context_window = lambda *a: 0
 config.update(introduction="done", permission_mode="auto", learn=False)
 p = config.add_provider("custom", "http://127.0.0.1:9/v1", "", "T", ["m"])["id"]
@@ -111,7 +111,7 @@ for i in range(engine.WAKES + 3):
     engine.wake(b, "wake", "x", "t", "again")
     until(lambda: not engine.is_active(b))
 ok("it stops after so many times by itself", kinds(b).count("wake") == engine.WAKES, kinds(b).count("wake"))
-ok("and says so once", [n["title"] for n in notices.since(1)].count("Rio has paused") == 1, notices.since(1))
+ok("and says so once", [n["title"] for n in notices.since(1)].count("RioFlow has paused") == 1, notices.since(1))
 engine.start_run(b, "go on")
 until(lambda: not engine.is_active(b))
 engine.wake(b, "wake", "x", "t", "again")

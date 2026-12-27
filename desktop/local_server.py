@@ -1,4 +1,4 @@
-"""Model servers on this PC that Rio did not start itself: launch them, and change their context window.
+"""Model servers on this PC that RioFlow did not start itself: launch them, and change their context window.
 
 Launching runs the command the user saved for that provider ("launch"), in its own window.
 
@@ -44,7 +44,7 @@ def is_local(base_url: str) -> bool:
 
 
 def on_this_pc() -> str:
-    """The name of a model server that runs on this PC beside Rio's own engine, or "". Ollama and LM Studio only hold
+    """The name of a model server that runs on this PC beside RioFlow's own engine, or "". Ollama and LM Studio only hold
     a model while they answer, so they don't count."""
     return next((p["label"] for p in config.load()["providers"] if is_local(p["base_url"]) and _listening(p["base_url"])
                  and (p.get("launch") or is_llama(p["base_url"]))), "")
@@ -100,7 +100,7 @@ def launch(p: dict):
         command = f'"{file}"'
         if file.suffix.lower() == ".ps1":
             command = f"powershell -ExecutionPolicy Bypass -File {command}"
-    # its own window: closing Rio leaves the server running, closing the window stops it
+    # its own window: closing RioFlow leaves the server running, closing the window stops it
     proc = subprocess.Popen(f'cmd /d /s /c "{command}"', cwd=file.parent if file.is_file() else Path.home(),
                             env={**os.environ, "RIO_LAUNCH": "1"}, **_own_window())
     _launched[p["id"]] = (proc, time.time())
@@ -221,7 +221,7 @@ def bring_up(p: dict, cancel: threading.Event, free_gpu) -> bool:
                 if p["id"] not in _launched:
                     try:
                         free_gpu()
-                    except ValueError as exc:                  # Rio's own model is busy with another chat
+                    except ValueError as exc:                  # RioFlow's own model is busy with another chat
                         raise RuntimeError(str(exc)) from exc
                     launch(p)
         if state == "running":
@@ -334,7 +334,7 @@ def _model(base_url: str) -> dict:
 
 
 def info(base_url: str) -> dict | None:
-    """{"size", "max"} in tokens when Rio can resize this server, else None."""
+    """{"size", "max"} in tokens when RioFlow can resize this server, else None."""
     if not _process(base_url):
         return None
     try:
@@ -366,7 +366,7 @@ def _busy(base_url: str) -> bool:
 
 
 def _start(cmd: list[str], cwd: str, env: dict, base_url: str, timeout: float = 600):
-    # its own window, like the start files: closing Rio leaves the model running, closing the window stops it
+    # its own window, like the start files: closing RioFlow leaves the model running, closing the window stops it
     proc = subprocess.Popen(cmd, cwd=cwd, env=env, **_own_window())
     end = time.time() + timeout
     while time.time() < end:
@@ -390,7 +390,7 @@ def resize(base_url: str, size: int) -> dict:
     try:
         proc, now = _process(base_url), info(base_url)
         if not proc or not now:
-            raise ValueError("This model isn't running in llama.cpp on this PC, so Rio can't change its context size.")
+            raise ValueError("This model isn't running in llama.cpp on this PC, so RioFlow can't change its context size.")
         if isinstance(size, bool) or not isinstance(size, int) or not MIN_CONTEXT <= size <= now["max"]:
             raise ValueError(f"Choose a context size from {MIN_CONTEXT:,} to {now['max']:,} tokens.")
         if size == now["size"]:

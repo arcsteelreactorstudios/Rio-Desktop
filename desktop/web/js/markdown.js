@@ -1,5 +1,5 @@
 "use strict";
-/* Rio's replies as HTML: escaped first, then formatted. */
+/* RioFlow's replies as HTML: escaped first, then formatted. */
 
 // ------------------------------------------------------------------ markdown (escape first, then format)
 function md(src) {

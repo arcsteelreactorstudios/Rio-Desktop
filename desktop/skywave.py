@@ -1,10 +1,10 @@
-"""Sky Wave: Rio operates Windows apps on the user's PC.
+"""Sky Wave: RioFlow operates Windows apps on the user's PC.
 
-The user switches it on for a chat (the Sky Wave chip), or Rio asks for it with request_sky_wave, which
-the user must approve; Rio can name an app to launch and control. While it is on, Rio reads windows
+The user switches it on for a chat (the Sky Wave chip), or RioFlow asks for it with request_sky_wave, which
+the user must approve; RioFlow can name an app to launch and control. While it is on, RioFlow reads windows
 through Windows UI Automation (a numbered list of buttons, fields, menu items...), clicks, types,
 presses keys, scrolls and launches apps, and the app's Sky Wave pane shows the screen live.
-Rio's own window is never a target.
+RioFlow's own window is never a target.
 """
 from __future__ import annotations
 
@@ -73,7 +73,7 @@ class SkyWave:
 
     def __init__(self):
         self.active_chat: str | None = None        # Sky Wave runs for one chat at a time
-        self.target = None                          # the window Rio is working in
+        self.target = None                          # the window RioFlow is working in
         self.refs: dict[int, auto.Control] = {}
         self.lock = threading.RLock()
 
@@ -137,7 +137,7 @@ class SkyWave:
         wins = self._windows()
         if not wins:
             raise RuntimeError("no app windows are open; use launch_app first")
-        self.target = wins[0]                     # topmost window that isn't Rio
+        self.target = wins[0]                     # topmost window that isn't RioFlow
         return self.target
 
     def _activate(self, win):
@@ -341,7 +341,7 @@ STOP_HOTKEY = "Ctrl+Alt+X"
 
 
 def watch_stop_hotkey(on_stop):
-    """Ctrl+Alt+X anywhere in Windows turns Sky Wave off, even when Rio's window is behind the app it drives."""
+    """Ctrl+Alt+X anywhere in Windows turns Sky Wave off, even when RioFlow's window is behind the app it drives."""
     def loop():
         user32 = ctypes.windll.user32
         if not user32.RegisterHotKey(None, 0x5257, 0x0002 | 0x0001 | 0x4000, ord("X")):  # CTRL|ALT|NOREPEAT

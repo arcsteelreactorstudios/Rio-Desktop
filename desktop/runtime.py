@@ -1,18 +1,17 @@
-"""Rio's local model server: get llama.cpp and Rio's weights onto this PC, then run them.
+"""RioFlow's local model server: get llama.cpp and RioFlow's weights onto this PC, then run them.
 
 On first start this downloads (or reuses a copy already on the PC):
   1. llama.cpp's llama-server: the CUDA build on NVIDIA cards (checked to work, else Vulkan), the Vulkan build
      on AMD and Intel GPUs and on PCs without a GPU (it carries the CPU backends), and
-  2. Rio's GGUF (resumable download, checked against its SHA-256),
+  2. RioFlow's GGUF (resumable download, checked against its SHA-256),
 then starts llama-server on the best device, --fit splitting layers between GPU and CPU, flash attention, a
-quantized KV cache and Rio's built-in MTP draft head (about 2x faster). Its context starts small, which leaves the
+quantized KV cache and RioFlow's built-in MTP draft head (about 2x faster). Its context starts small, which leaves the
 graphics card more room for the model, and grows with the chat up to the full 256K (see room_for).
 Progress is in `Runtime.status`.
 """
 from __future__ import annotations
 
 import ctypes
-import hashlib
 import os
 import re
 import shutil
@@ -34,7 +33,7 @@ MOE_VARS = ("LLAMA_ARG_CPU_MOE", "LLAMA_ARG_MOE_CACHE_MIB", "LLAMA_ARG_MOE_CACHE
 
 
 def _die_with_app(proc: subprocess.Popen):
-    """Tie the engine to this app with a Windows job object: however Rio exits (even a crash), Windows ends the
+    """Tie the engine to this app with a Windows job object: however RioFlow exits (even a crash), Windows ends the
     engine too. A leftover engine would hold its memory while the next start loads a second copy of the model."""
     class Basic(ctypes.Structure):
         _fields_ = [("process_time", ctypes.c_int64), ("job_time", ctypes.c_int64), ("flags", ctypes.c_uint32),
@@ -62,7 +61,7 @@ def _die_with_app(proc: subprocess.Popen):
 
 
 _JOB = None
-FIRST_ROOM = 32768                            # tokens of context Rio starts with
+FIRST_ROOM = 32768                            # tokens of context RioFlow starts with
 SETTLE = 6                                    # seconds a graphics card gets between letting go of one model and loading the next
 QUIET = 60                                    # seconds without a reply before a full-screen app gets the graphics card
 QUIETLY = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)   # the PC stays usable
@@ -78,14 +77,14 @@ def _free_port(preferred: int = 8095) -> int:
 
 class Runtime:
     def __init__(self):
-        self.model = "rio"                # what it holds or loads next: Rio, or a downloaded model (desktop/catalogue.py)
+        self.model = "rio"                # what it holds or loads next: Rio 9B, or a downloaded model (desktop/catalogue.py)
         self.status = {"state": "idle", "message": "", "progress": None, "device": None, "model": "rio"}
         self.url = ""                     # OpenAI-compatible base, e.g. http://127.0.0.1:8095/v1
         self.proc: subprocess.Popen | None = None
         self._thread: threading.Thread | None = None
-        self.gpu_failed = False           # the graphics card crashed under Rio: use the CPU until the user retries
+        self.gpu_failed = False           # the graphics card crashed under RioFlow: use the CPU until the user retries
         self._turn = threading.Lock()
-        self.room = FIRST_ROOM            # Rio's context size now, or at its next start
+        self.room = FIRST_ROOM            # RioFlow's context size now, or at its next start
         self.on_gpu = False               # what is loaded uses the graphics card
         self._released = 0.0              # when the graphics card last let go of a model
         self._answered = 0.0              # when the last reply ended
@@ -118,12 +117,14 @@ class Runtime:
         return min(room, most)
 
     def too_small(self, need: int) -> bool:
-        """Rio is loaded with less context than this takes, and can have more."""
+        """RioFlow is loaded with less context than this takes, and can have more."""
         return self.model == "rio" and self.ready() and self.proc is not None and self.room < self.room_for(need)
 
     def ensure(self, cancelled: threading.Event, model: str = "rio", need: int = 0):
         """Load this model if it isn't loaded yet, in place of the one that is, and wait until it can answer.
-        need: tokens this reply takes, for Rio's growing context. Only within turn(): nothing else is being answered then."""
+        need: tokens this reply takes, for RioFlow's growing context. Only within turn(): nothing else is being answered then."""
+        if model != "rio":
+            catalogue.path(model)                             # not here yet: say so before another model has to go
         if self.model == model and self.too_small(need):
             self.stop()
             self._set("idle")
@@ -150,7 +151,7 @@ class Runtime:
             pass
 
     def _name(self) -> str:
-        return "Rio" if self.model == "rio" else self.model
+        return "Rio 9B" if self.model == "rio" else self.model
 
     def restart(self):
         """The user's Retry, or a changed setting. Lets a start in progress finish stopping first."""
@@ -165,7 +166,7 @@ class Runtime:
 
     @contextmanager
     def turn(self, cancelled: threading.Event):
-        """One request at a time on Rio's engine: two at once (two chats, sub-agents) can hang the graphics card."""
+        """One request at a time on RioFlow's engine: two at once (two chats, sub-agents) can hang the graphics card."""
         while not self._turn.acquire(timeout=0.2):
             if cancelled.is_set():
                 break
@@ -201,7 +202,7 @@ class Runtime:
                 pass                                          # a reply has just started
 
     def heat(self) -> int:
-        """Degrees, when the graphics card Rio's engine uses is too hot for another reply; otherwise 0."""
+        """Degrees, when the graphics card RioFlow's engine uses is too hot for another reply; otherwise 0."""
         degrees = safety.temperature() if self.on_gpu else 0
         return degrees if degrees >= safety.HOT else 0
 
@@ -212,13 +213,13 @@ class Runtime:
             pass
 
     def unload(self):
-        """Take the model in Rio's engine out of memory, so another one can use the graphics card. The next message loads it."""
+        """Take the model in RioFlow's engine out of memory, so another one can use the graphics card. The next message loads it."""
         if self.status["state"] in ("starting", "downloading"):
             raise ValueError(f"{self._name()} is still getting ready. Try again in a moment.")
         if not self.proc:
             return
         if not self._turn.acquire(blocking=False):
-            raise ValueError(f"{'Rio' if self.model == 'rio' else self.model} is answering right now. Wait for it to finish or stop it first.")
+            raise ValueError(f"{'Rio 9B' if self.model == 'rio' else self.model} is answering right now. Wait for it to finish or stop it first.")
         try:
             self.stop()
             self._set("idle")
@@ -226,7 +227,7 @@ class Runtime:
             self._turn.release()
 
     def _watch(self, proc: subprocess.Popen, on_gpu: bool):
-        """Bring Rio back when its engine dies: on the CPU if it was using the graphics card, else ask the user."""
+        """Bring RioFlow back when its engine dies: on the CPU if it was using the graphics card, else ask the user."""
         proc.wait()
         if self.proc is not proc:                             # stopped on purpose
             return
@@ -247,13 +248,13 @@ class Runtime:
         try:
             override = (config.ATTACH or config.load()["rio_server_url"]).rstrip("/")
             if override and self.model == "rio":                                    # an already running server (e.g. for development)
-                self._set("starting", "Connecting to Rio's server...")
+                self._set("starting", "Connecting to RioFlow's server...")
                 self._wait_healthy(override, None)
                 self.url = override + "/v1"
-                self._set("ready", "Rio is running", device="external server")
+                self._set("ready", "RioFlow is running", device="external server")
                 return
             server = self._ensure_llama()
-            model = self._ensure_model() if self.model == "rio" else catalogue.path(self.model)
+            model = self._rio_file() if self.model == "rio" else catalogue.path(self.model)
             self._launch(server, model)
         except Exception as exc:                            # shown in the UI with a Retry button
             self.stop()
@@ -310,8 +311,8 @@ class Runtime:
         for d in [dest, *local]:
             if (d / "llama-server.exe").exists():
                 return d / "llama-server.exe"
-        label = {"vulkan": "Rio's engine", "cuda13": "Rio's NVIDIA engine (CUDA)",
-                 "cuda12": "Rio's NVIDIA engine (CUDA)"}[engine]
+        label = {"vulkan": "RioFlow's engine", "cuda13": "RioFlow's NVIDIA engine (CUDA)",
+                 "cuda12": "RioFlow's NVIDIA engine (CUDA)"}[engine]
         part = dest.with_name(dest.name + ".part")
         shutil.rmtree(part, ignore_errors=True)
         for i, name in enumerate(config.LLAMA_BUILDS[engine], 1):
@@ -335,50 +336,26 @@ class Runtime:
         part.replace(dest)                                    # only a complete install gets the real name
         return dest / exe.relative_to(part)
 
-    def _ensure_model(self) -> Path:
-        spec = config.RIO_MODEL
-        dest = config.MODELS / spec["file"]
-        if dest.exists() and dest.stat().st_size == spec["size"]:
-            return dest
-        chosen = Path(config.load().get("rio_model_path") or "")
-        if chosen.suffix.lower() == ".gguf" and chosen.is_file():   # a file the user pointed Rio at
-            return chosen
-        for copy in spec["local_copies"]:                   # a copy already on this PC: link it, no 6 GB duplicate
-            if copy.exists() and copy.stat().st_size == spec["size"]:
-                try:
-                    os.link(copy, dest)
-                except OSError:
-                    return copy                             # other drive: use it where it is
-                return dest
-        part = dest.with_suffix(".part")
-        self._download(spec["url"], part, "Downloading Rio (5.8 GB, one time only)", resume=True)
-        self._set("verifying", "Checking Rio's download...")
-        h = hashlib.sha256()
-        with open(part, "rb") as f:
-            for block in iter(lambda: f.read(8 << 20), b""):
-                h.update(block)
-        if h.hexdigest() != spec["sha256"]:
-            part.unlink()
-            raise RuntimeError("Rio's download was corrupted; press Retry to download it again")
-        part.replace(dest)
-        return dest
+    @staticmethod
+    def _rio_file() -> Path:
+        chosen = Path(config.load()["rio_model_path"])
+        for file in (config.RIO_FILE, chosen):
+            if file.suffix.lower() == ".gguf" and file.is_file():
+                return file
+        raise RuntimeError("Rio 9B no longer comes with the app. Pick another model under the message box, or find it under Models: search for Rio-9B.")
 
-    def _download(self, url: str, dest: Path, label: str, resume: bool = False):
-        have = dest.stat().st_size if resume and dest.exists() else 0
-        headers = {"Range": f"bytes={have}-"} if have else {}
-        with requests.get(url, stream=True, timeout=60, headers=headers, allow_redirects=True) as r:
+    def _download(self, url: str, dest: Path, label: str):
+        with requests.get(url, stream=True, timeout=60) as r:
             if r.status_code == 404:
                 raise RuntimeError(f"not found: {url}")
             r.raise_for_status()
-            if have and r.status_code != 206:               # server ignored the range: start over
-                have = 0
-            total = have + int(r.headers.get("Content-Length", 0))
-            done, t0 = have, time.time()
-            with open(dest, "ab" if have else "wb") as f:
+            total = int(r.headers.get("Content-Length", 0))
+            done, t0 = 0, time.time()
+            with open(dest, "wb") as f:
                 for chunk in r.iter_content(1 << 20):
                     f.write(chunk)
                     done += len(chunk)
-                    rate = (done - have) / max(time.time() - t0, 0.1)
+                    rate = done / max(time.time() - t0, 0.1)
                     self._set("downloading", label, done / total if total else None,
                               detail=f"{done / 1e9:.2f} / {total / 1e9:.2f} GB  ({rate / 1e6:.1f} MB/s)")
 
@@ -433,7 +410,7 @@ class Runtime:
             args += ["-dev", dev, "--fit", "on"]               # as many layers on the GPU as fit, the rest on the CPU
         else:
             args += ["--device", "none", "-ngl", "0"]
-        if mtp:                                               # Rio's built-in draft head: ~2x faster replies
+        if mtp:                                               # RioFlow's built-in draft head: ~2x faster replies
             args += ["--spec-type", "draft-mtp"]
         return args
 
@@ -484,7 +461,7 @@ class Runtime:
             except (requests.RequestException, ValueError):
                 pass
             time.sleep(1)
-        raise TimeoutError("Rio's server did not become ready in 10 minutes")
+        raise TimeoutError("RioFlow's server did not become ready in 10 minutes")
 
 
 RUNTIME = Runtime()

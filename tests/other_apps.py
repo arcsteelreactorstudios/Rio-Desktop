@@ -94,6 +94,6 @@ threading.Thread(target=hub._follow, args=(set(hub.specs()), .1), daemon=True).s
 put(".hermes/config.yaml", "mcp_servers:\n  brand_new: {command: npx, args: [new]}\n")
 time.sleep(1)
 ok("a new one starts, a removed one stops, the rest is left alone", sorted(ran) == ["-her", "brand_new"], ran)
-ok("Rio changed none of the files", "brand_new" in (H / ".hermes/config.yaml").read_text() and (H / ".cursor/mcp.json").read_text() == "{ this is broken")
+ok("RioFlow changed none of the files", "brand_new" in (H / ".hermes/config.yaml").read_text() and (H / ".cursor/mcp.json").read_text() == "{ this is broken")
 print("FAILED" if bad else "ALL PASS", bad, flush=True)
 os._exit(bool(bad))

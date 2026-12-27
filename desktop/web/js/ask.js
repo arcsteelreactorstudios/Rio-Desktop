@@ -1,5 +1,5 @@
 "use strict";
-/* Rio asks you: the form with questions, and the next-step box under a finished reply. */
+/* RioFlow asks you: the form with questions, and the next-step box under a finished reply. */
 
 // ------------------------------------------------------------------ the question form
 function questionCard(ev) {
@@ -11,7 +11,7 @@ function questionCard(ev) {
   const box = el("div", { class: "approval", "data-aid": ev.approval_id });
   box._question = true; box._call = card?.id;
   const body = el("div", { class: "ap-card" });
-  box.append(el("div", { class: "needs" }, el("span", { class: "pulse" }), qs.length > 1 ? `Rio has ${qs.length} questions for you` : "Rio has a question for you"), body);
+  box.append(el("div", { class: "needs" }, el("span", { class: "pulse" }), qs.length > 1 ? `RioFlow has ${qs.length} questions for you` : "RioFlow has a question for you"), body);
 
   async function finish(decision) {
     $$("button, input", box).forEach(b => (b.disabled = true));

@@ -1,5 +1,5 @@
 "use strict";
-/* Voice mode: listens until you stop talking, sends what you said, and reads the reply aloud while Rio still writes it. */
+/* Voice mode: listens until you stop talking, sends what you said, and reads the reply aloud while RioFlow still writes it. */
 
 const V = {
   on: false, muted: false, mic: null, ears: null, mouth: null, clock: 0,
@@ -21,10 +21,10 @@ async function startVoice() {
   try {
     V.mouth ||= new AudioContext(); V.mouth.resume();                       // here: a page may only make sound after a click
     if (!(await voiceFiles())) return;
-    if (!navigator.mediaDevices?.getUserMedia) return toast("This browser doesn't let Rio use a microphone.", true);
+    if (!navigator.mediaDevices?.getUserMedia) return toast("This browser doesn't let RioFlow use a microphone.", true);
     try { V.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
     catch (e) {
-      return toast(e.name === "NotFoundError" ? "There is no microphone on this device." : window.RioPhone ? "Rio can't use the microphone. Allow it in Android's settings for Rio. If it isn't listed there, update the phone app: connect the phone to the PC and press Connect phone." : "Rio can't use the microphone. Allow it for this app, also in Windows' privacy settings.", true);
+      return toast(e.name === "NotFoundError" ? "There is no microphone on this device." : window.RioPhone ? "RioFlow can't use the microphone. Allow it in Android's settings for RioFlow. If it isn't listed there, update the phone app: connect the phone to the PC and press Connect phone." : "RioFlow can't use the microphone. Allow it for this app, also in Windows' privacy settings.", true);
     }
     V.ears = new AudioContext({ sampleRate: 16000 });
     await V.ears.audioWorklet.addModule("js/mic-worklet.js");
@@ -50,7 +50,7 @@ async function voiceFiles() {                                // the first time: 
   let v = await api("/voice");
   if (v.ready) return true;
   if (v.done == null) {
-    if (!(await ask({ title: "Download Rio's voice?", text: `Voice mode needs ${(v.size / 1e9).toFixed(1)} GB of files on the PC, one time only. After that it works without the internet, and what you say stays between your devices.`, ok: "Download" }))) return false;
+    if (!(await ask({ title: "Download RioFlow's voice?", text: `Voice mode needs ${(v.size / 1e9).toFixed(1)} GB of files on the PC, one time only. After that it works without the internet, and what you say stays between your devices.`, ok: "Download" }))) return false;
     v = await api("/voice/download", { method: "POST" });
   }
   toast("Downloading the voice. The microphone button shows how far it is.");
@@ -61,7 +61,7 @@ async function voiceFiles() {                                // the first time: 
     v = await api("/voice").catch(() => v);
   }
   note.textContent = "";
-  toast(v.error || "Rio's voice is ready. Press the microphone to talk.", !!v.error);
+  toast(v.error || "RioFlow's voice is ready. Press the microphone to talk.", !!v.error);
   return false;
 }
 function drawVoice() {
@@ -108,7 +108,7 @@ async function understand(take) {
     }
     shutUp(); V.hush = S.running;                            // what it still writes is about before you spoke
     await send(j.text);
-  } catch (e) { toast(e.message || "Rio couldn't hear that. Try again.", true); } finally { V.hearing--; }
+  } catch (e) { toast(e.message || "RioFlow couldn't hear that. Try again.", true); } finally { V.hearing--; }
 }
 function interrupt() { V.hush = true; shutUp(); }
 
@@ -180,7 +180,7 @@ function speakPiece(raw) {
     const src = V.mouth.createBufferSource(); src.buffer = sound; src.connect(V.mouth.destination);
     const at = Math.max(V.mouth.currentTime + .02, V.until); src.start(at); V.until = at + sound.duration;
     V.playing.push(src); src.onended = () => { V.playing = V.playing.filter(s => s !== src); };
-  }).catch(e => { if (turn === V.turn) toast(`Rio couldn't say that: ${e.message}`, true); }).finally(() => { if (turn === V.turn) V.waiting--; });
+  }).catch(e => { if (turn === V.turn) toast(`RioFlow couldn't say that: ${e.message}`, true); }).finally(() => { if (turn === V.turn) V.waiting--; });
 }
 function shutUp() {
   V.turn++; V.waiting = 0; V.until = 0; V.text = ""; V.code = false; V.first = true;
@@ -194,12 +194,12 @@ function voiceField() {
     play.disabled = true;
     try {
       V.mouth ||= new AudioContext(); V.mouth.resume();
-      const r = await voiceFetch("say", JSON.stringify({ text: "Hi, I'm Rio. This is how I sound. Hahaha! Not bad, right?", voice: pick.value }), "application/json");
+      const r = await voiceFetch("say", JSON.stringify({ text: "Hi, I'm RioFlow. This is how I sound. Hahaha! Not bad, right?", voice: pick.value }), "application/json");
       if (!r.ok) throw new Error((await r.json()).error);
       const src = V.mouth.createBufferSource(); src.buffer = await V.mouth.decodeAudioData(await r.arrayBuffer()); src.connect(V.mouth.destination); src.start();
     } catch (e) { toast(e.message, true); } finally { play.disabled = false; }
   } }, "Listen");
   api("/voice").then(v => { for (const [k, n] of Object.entries(v.voices)) pick.append(el("option", { value: k }, n)); pick.value = S.state.settings.voice; play.disabled = !v.ready; }).catch(e => toast(e.message, true));
   pick.onchange = () => saveSettings({ voice: pick.value }, "Voice changed");
-  return field("Voice", el("div", { class: "top" }, pick, play), "Press the microphone next to the send button to talk with Rio. It understands English.");
+  return field("Voice", el("div", { class: "top" }, pick, play), "Press the microphone next to the send button to talk with RioFlow. It understands English.");
 }

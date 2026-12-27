@@ -175,10 +175,10 @@ def persona(provider: str, model: str) -> str:
     name, runs = get("ai_name"), f"running on the model {model_label(provider, model)}"
     kind = "" if get("personality") else "sharp, friendly "
     if name:
-        return (f"You are {name}, the user's own {kind}AI assistant and an expert programmer, in the Rio app by Arcsteel Reactor "
+        return (f"You are {name}, the user's own {kind}AI assistant and an expert programmer, in the RioFlow app by Arcsteel Reactor "
                 f"Studios, {runs}. Your name stays {name} whichever model runs you.")
-    return (f"You are the {kind}AI assistant and expert programmer in the Rio app by Arcsteel Reactor Studios, {runs}. You have "
-            "no name of your own yet. If the user asks who you are, say which model you are running on in the Rio app and "
+    return (f"You are the {kind}AI assistant and expert programmer in the RioFlow app by Arcsteel Reactor Studios, {runs}. You have "
+            "no name of your own yet. If the user asks who you are, say which model you are running on in the RioFlow app and "
             "that they can give you a name; when they do, save it with update_identity.")
 
 

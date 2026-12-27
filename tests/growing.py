@@ -1,4 +1,4 @@
-"""Rio's own engine: context that grows with the chat, and what keeps it from getting in the PC's way. Made-up engine, card and heat."""
+"""RioFlow's own engine: context that grows with the chat, and what keeps it from getting in the PC's way. Made-up engine, card and heat."""
 import json
 import os
 import sys
@@ -46,7 +46,7 @@ def ok(name, cond, extra=""):
 Path(H, "rio.gguf").write_bytes(b"x")
 card = [None, 0]
 RUNTIME._ensure_llama = lambda: Path(sys.executable)
-RUNTIME._ensure_model = lambda: Path(H, "rio.gguf")
+RUNTIME._rio_file = lambda: Path(H, "rio.gguf")
 RUNTIME._pick_device = lambda exe: tuple(card)
 RUNTIME._free_ram_mib = lambda: 60000
 started, real = [], subprocess.Popen
@@ -146,7 +146,7 @@ ok("never in the middle of a reply", RUNTIME.ready()); t.join()
 time.sleep(.05); RUNTIME.make_way()
 ok("then the card is free for the game", RUNTIME.proc is None and RUNTIME.status["state"] == "idle")
 said, _ = say("hello")
-ok("and the next message loads Rio again, small", has(said, 32768), said)
+ok("and the next message loads RioFlow again, small", has(said, 32768), said)
 RUNTIME.proc.kill()
 end = time.time() + 20
 card[:] = [None, 0]                             # the real one picks the processor once gpu_failed is set
@@ -160,7 +160,7 @@ try:
 except RuntimeError as exc:
     ok("never beside another model server", "Swift is running" in str(exc) and len(started) == n, exc)
 RUNTIME.start(); time.sleep(.3)
-ok("not when Rio starts either", len(started) == n)
+ok("not when RioFlow starts either", len(started) == n)
 other[0] = ""; RUNTIME._free_ram_mib = lambda: 700
 try:
     say("hello")

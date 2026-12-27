@@ -42,7 +42,7 @@ with sync_playwright() as p:
     if ph:
         g.evaluate("setMode('code')") if g.evaluate("typeof setMode")=="function" else None
         for _ in range(3): g.evaluate("offerPane('browser')")
-        ok("phone: Rio's browser steps don't open the pane",hidden()); ok("phone: a dot shows instead",g.locator("#phoneMenu .badge").count()==1); g.screenshot(path=sys.argv[3]+"/phone_dot.png")
+        ok("phone: RioFlow's browser steps don't open the pane",hidden()); ok("phone: a dot shows instead",g.locator("#phoneMenu .badge").count()==1); g.screenshot(path=sys.argv[3]+"/phone_dot.png")
         g.evaluate("openPane('env')"); q=g.locator("#pane").bounding_box(); ok("phone: Details fills the width",q["x"]==0 and q["width"]==390,q)
         g.evaluate("openPane('browser')"); ok("phone: dot gone",g.locator("#phoneMenu .badge").count()==0)
         go(U+"/"); ok("phone: page opens",until(lambda:I()["title"]=="Home")); until(lambda:BROWSER.view["width"]==480); g.wait_for_timeout(900); ok("phone: page sized for the phone",BROWSER.view["width"]==480,BROWSER.view); g.screenshot(path=sys.argv[3]+"/phone.png")
@@ -57,7 +57,7 @@ with sync_playwright() as p:
         g.touchscreen.tap(*at("#l")); ok("phone: tap follows a link",until(lambda:I()["title"]=="Two"))
         g.click("#closePane"); [g.evaluate("offerPane('browser')") for _ in range(3)]; g.wait_for_timeout(500); ok("phone: stays closed after Hide",hidden())
     else:
-        g.evaluate("closePane();offerPane('browser')"); ok("PC: pane opens when Rio browses",not hidden())
+        g.evaluate("closePane();offerPane('browser')"); ok("PC: pane opens when RioFlow browses",not hidden())
         go(U+"/"); ok("address opens",until(lambda:I()["title"]=="Home")); until(lambda:BROWSER.view!={"width":1280,"height":800}); g.wait_for_timeout(700)
         q=g.locator("#browserImg").bounding_box(); s=g.locator("#browserScreen").bounding_box(); ok("page fills the pane",abs(q["height"]-s["height"])<4,(q,s)); w0=s["width"]; g.screenshot(path=sys.argv[3]+"/pc.png")
         g.mouse.click(*at("#i")); g.keyboard.type("hello"); ok("typing",until(lambda:js("()=>i.value")=="hello"),js("()=>i.value"))
@@ -77,6 +77,6 @@ with sync_playwright() as p:
         BROWSER.user_input({"type":"size","width":480,"height":800}); g.wait_for_timeout(1300); g.mouse.click(*at("h1")); ok("refits after the phone used it",until(lambda:BROWSER.view["width"]==1024),BROWSER.view); g.wait_for_timeout(600)
         g.click("#widePane"); ok("bigger",until(lambda:g.locator("#browserScreen").bounding_box()["width"]>w0*1.5) and until(lambda:BROWSER.view["width"]>1100),BROWSER.view); g.wait_for_timeout(600); g.screenshot(path=sys.argv[3]+"/pc_wide.png"); g.click("#widePane"); ok("smaller again",until(lambda:g.locator(".center").is_visible()))
         g.click("#bOutside"); ok("own browser button",until(lambda:opened==[U+"/own"]),opened)
-        r=BROWSER.navigate(U+"/"); ok("Rio's own tools: open",r["title"]=="Home" and any("two" in e for e in r["elements"])); n=[e for e in r["elements"] if '"two"' in e][0]; r=BROWSER.click(int(n[1:n.index("]")])); ok("Rio's own tools: click",r["title"]=="Two"); ok("Rio's own tools: back",BROWSER.navigate("back")["title"]=="Home"); r=BROWSER.type(int([e for e in BROWSER.snapshot()["elements"] if "text input" in e][0].split("]")[0][1:]),"abc"); ok("Rio's own tools: type",js("()=>i.value")=="abc")
+        r=BROWSER.navigate(U+"/"); ok("RioFlow's own tools: open",r["title"]=="Home" and any("two" in e for e in r["elements"])); n=[e for e in r["elements"] if '"two"' in e][0]; r=BROWSER.click(int(n[1:n.index("]")])); ok("RioFlow's own tools: click",r["title"]=="Two"); ok("RioFlow's own tools: back",BROWSER.navigate("back")["title"]=="Home"); r=BROWSER.type(int([e for e in BROWSER.snapshot()["elements"] if "text input" in e][0].split("]")[0][1:]),"abc"); ok("RioFlow's own tools: type",js("()=>i.value")=="abc")
         g.click("#closePane"); g.evaluate("offerPane('browser')"); ok("PC: stays closed after you close it",hidden())
     ok("no script errors",not errs,errs); print("FAILED" if bad else "PASS",part,bad); sys.stdout.flush(); os._exit(bad)

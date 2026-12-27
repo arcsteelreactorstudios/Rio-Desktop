@@ -1,7 +1,7 @@
 """The first meeting: the assistant introduces itself, and the user says who it should be and how it should work.
 
 The questions and where their answers go are in desktop/identity.py. When the default model is ready to answer it
-puts them in its own words; otherwise the app's words are used, so the meeting also works while Rio is still
+puts them in its own words; otherwise the app's words are used, so the meeting also works while RioFlow is still
 downloading. "introduction" in the settings keeps the place: a question's id, "finish" (the closing words) or "done".
 """
 from __future__ import annotations

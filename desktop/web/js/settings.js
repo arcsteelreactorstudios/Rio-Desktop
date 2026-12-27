@@ -24,10 +24,10 @@ function startupField() {
     return el("button", { class: "switch-row" + (main ? "" : " child"), role: "switch", "aria-checked": String(s[key]), disabled: off,
       onclick: async () => { await saveSettings({ [key]: !s[key] }); openSettings("general"); } }, el("span", { class: "grow" }, label), el("span", { class: "switch" + (s[key] && !off ? " on" : "") }, el("i")));
   };
-  rows.append(row("start_with_windows", "Start Rio with Windows"));
-  if (!d || d.launch) rows.append(row("start_model", `Load ${d ? provName(d) : nameOf(providerOf(def), S.state.default_model.model)}, the default model`));
+  rows.append(row("start_with_windows", "Start RioFlow with Windows"));
+  if (d ? d.launch : S.state.default_model.model) rows.append(row("start_model", `Load ${d ? provName(d) : modelName(S.state.default_model)}, the default model`));
   if (S.state.kalibridge.setup) rows.append(row("start_kalibridge", "Turn on KaliBridge"));
-  return field("When Windows starts", rows, "Rio starts in the background. Open it with its icon by the clock.");
+  return field("When Windows starts", rows, "RioFlow starts in the background. Open it with its icon by the clock.");
 }
 function sGeneral(c) {
   const s = S.state.settings;
@@ -39,7 +39,7 @@ function sGeneral(c) {
   c.append(field("Default working folder", cwd, "New chats start here. You can change it per chat with the folder chip."),
     field("Permissions", seg, "Ask first: you approve each command, file change and MCP server. Sky Wave always asks. Identity has finer choices."),
     startupField(), voiceField(),
-    field("Prompt injection protection", el("label", { class: "check" }, inj, "Watch for hidden instructions in web pages, files and tools"), "When on, Rio warns you about suspicious text and then asks before every action that changes something. When off, a web page or file could trick Rio, so take care with Auto-approve."),
+    field("Prompt injection protection", el("label", { class: "check" }, inj, "Watch for hidden instructions in web pages, files and tools"), "When on, RioFlow warns you about suspicious text and then asks before every action that changes something. When off, a web page or file could trick RioFlow, so take care with Auto-approve."),
     field("Custom instructions", instr, "Added to every conversation."),
     el("button", { class: "btn primary", onclick: () => saveSettings({ default_cwd: cwd.value.trim(), instructions: instr.value }) }, "Save"));
 }
@@ -72,7 +72,7 @@ function providerMenu(p, anchor) {
 }
 function sModels(c) {
   const rt = S.state.runtime;
-  c.append(el("div", { class: "card" }, el("div", { class: "top" }, icon("rio-logo", "ic"), el("span", { class: "nm" }, nameOf(providerOf("rio"), "rio")), el("span", { class: "tag " + ({ ready: "ok", error: "bad", idle: "" }[rt.state] ?? "warn") }, { idle: "loads when used" }[rt.state] || rt.state), el("span", { class: "grow" }), el("span", { class: "tag" }, "On this PC")),
+  if (providerOf("rio")) c.append(el("div", { class: "card" }, el("div", { class: "top" }, icon("rio-logo", "ic"), el("span", { class: "nm" }, nameOf(providerOf("rio"), "rio")), el("span", { class: "tag " + ({ ready: "ok", error: "bad", idle: "" }[rt.state] ?? "warn") }, { idle: "loads when used" }[rt.state] || rt.state), el("span", { class: "grow" }), el("span", { class: "tag" }, "On this PC")),
     el("div", { class: "muted", style: "margin-top:6px;font-size:13px" }, rt.message || "", rt.device ? ` · ${rt.device}` : ""), modelRow(providerOf("rio"))));
   const mine = providerOf("downloads")?.models || [];
   c.append(el("div", { class: "card" }, el("div", { class: "top" }, icon("i-chip", "ic"), el("span", { class: "nm" }, "Downloaded models"), el("span", { class: "grow" }), el("button", { class: "btn sm primary", onclick: openCatalogue }, "Get models")),
@@ -112,7 +112,7 @@ function sModels(c) {
   c.append(el("details", { class: "add-provider", open: !others.length }, el("summary", {}, "Add a provider or API key"),
     el("div", { class: "row2" }, field("Type", sel), field("Name", label)),
     field("Base URL", url, "OpenAI-compatible endpoint. Local servers like Ollama and LM Studio work too."),
-    field("API key", key, "Stored in Windows Credential Manager, never in Rio's files."),
+    field("API key", key, "Stored in Windows Credential Manager, never in RioFlow's files."),
     field("Models", models, "Leave empty to load the list from the provider."), add));
 }
 function sMcp(c) {
@@ -121,17 +121,17 @@ function sMcp(c) {
   const imp = el("input", { type: "checkbox" }); imp.checked = s.use_claude_desktop_mcp;
   imp.onchange = () => saveSettings({ use_claude_desktop_mcp: imp.checked }).then(() => openSettings("mcp"));
   const own = S.state.skills.filter(k => k.own), fromClaude = S.state.skills.filter(k => !k.own).map(k => k.name);
-  c.append(el("p", { class: "muted", style: "margin-top:0" }, "Connected programs (MCP servers) give Rio more tools. Rio can also install and add them itself: paste a GitHub link in a chat and ask."),
+  c.append(el("p", { class: "muted", style: "margin-top:0" }, "Connected programs (MCP servers) give RioFlow more tools. RioFlow can also install and add them itself: paste a GitHub link in a chat and ask."),
     el("div", { class: "card" }, el("div", { class: "top" }, el("span", { class: "nm" }, "KaliBridge"), el("span", { class: "tag " + kCls }, kText), el("span", { class: "grow" }),
       el("button", { class: "btn sm", onclick: kaliModal }, S.state.kalibridge.setup ? "Open" : "Set up")),
-      el("div", { class: "muted", style: "font-size:12.5px;margin-top:4px" }, "Optional: a Kali Linux computer that Rio can use, in Docker.")),
+      el("div", { class: "muted", style: "font-size:12.5px;margin-top:4px" }, "Optional: a Kali Linux computer that RioFlow can use, in Docker.")),
     el("label", { class: "check" }, imp, "Also use the tools set up in Claude, Codex, OpenClaw and other AI apps on this PC"),
-    el("div", { class: "muted", style: "font-size:12.5px;margin:4px 0 0 26px" }, S.state.tool_apps.length ? `Found here: ${S.state.tool_apps.join(", ")}. New ones are picked up by themselves.` : "None found here yet. When you set some up there, Rio finds them by itself."),
+    el("div", { class: "muted", style: "font-size:12.5px;margin:4px 0 0 26px" }, S.state.tool_apps.length ? `Found here: ${S.state.tool_apps.join(", ")}. New ones are picked up by themselves.` : "None found here yet. When you set some up there, RioFlow finds them by itself."),
     fromClaude.length ? el("div", { class: "muted", style: "font-size:12.5px;margin:4px 0 0 26px" }, `Skills from Claude, for Code mode: ${fromClaude.join(", ")}`) : "",
-    el("h3", { style: "margin:20px 0 8px;font-size:14px" }, "Rio's own skills"),
-    own.length ? "" : el("p", { class: "muted", style: "font-size:12.5px;margin:0" }, "None yet. When Rio has done a job the way you like it, tell it to save that as a skill."),
+    el("h3", { style: "margin:20px 0 8px;font-size:14px" }, "RioFlow's own skills"),
+    own.length ? "" : el("p", { class: "muted", style: "font-size:12.5px;margin:0" }, "None yet. When RioFlow has done a job the way you like it, tell it to save that as a skill."),
     ...own.map(k => el("div", { class: "card" }, el("div", { class: "top" }, el("span", { class: "nm" }, k.name), el("span", { class: "grow" }), el("button", { class: "btn sm", onclick: async () => {
-      if (!await ask({ title: `Delete the skill “${k.name}”?`, text: "Rio forgets how to do this job.", ok: "Delete", danger: true })) return;
+      if (!await ask({ title: `Delete the skill “${k.name}”?`, text: "RioFlow forgets how to do this job.", ok: "Delete", danger: true })) return;
       try { await api(`/skills/${k.name}`, { method: "DELETE" }); } catch (e) { toast(e.message, true); }
       await refreshState(); openSettings("mcp");
     } }, "Delete")), el("div", { class: "muted", style: "font-size:12.5px;margin-top:4px" }, k.about))),
@@ -162,14 +162,14 @@ function serverActions(m, draw) {
   return [m.state === "sign in" ? b("Sign in", "signin", undefined, "primary") : null, m.state === "signing in" ? b("Cancel", "cancel") : null,
     m.state === "error" && !kali ? b("Try again", m.account ? "signin" : "restart") : null,
     kali || m.account ? null : m.state === "off" ? b("Turn on", "switch", { on: true }) : b("Turn off", "switch", { on: false }),
-    m.source !== "Rio" || kali ? null : el("button", { class: "btn sm", onclick: async () => {
-      if (await ask({ title: m.account ? `Disconnect ${m.account}?` : `Remove ${m.name}?`, text: m.account ? "Rio forgets the sign-in. You can connect it again at any time." : "Rio stops using it. The program itself stays on your PC.", ok: m.account ? "Disconnect" : "Remove", danger: true })) mcpAct(m.name, "remove", draw);
+    m.source !== "RioFlow" || kali ? null : el("button", { class: "btn sm", onclick: async () => {
+      if (await ask({ title: m.account ? `Disconnect ${m.account}?` : `Remove ${m.name}?`, text: m.account ? "RioFlow forgets the sign-in. You can connect it again at any time." : "RioFlow stops using it. The program itself stays on your PC.", ok: m.account ? "Disconnect" : "Remove", danger: true })) mcpAct(m.name, "remove", draw);
     } }, m.account ? "Disconnect" : "Remove")];
 }
 function serverCard(m, draw) {
   const [text, cls] = TOOL_STATE[m.state] || [m.state, "warn"];
   return el("div", { class: "card" }, el("div", { class: "top" }, el("span", { class: "nm" }, m.name), el("span", { class: "tag " + cls }, text),
-    m.source === "Rio" ? null : el("span", { class: "tag" }, `from ${m.source}`), el("span", { class: "grow" }), serverActions(m, draw)),
+    m.source === "RioFlow" ? null : el("span", { class: "tag" }, `from ${m.source}`), el("span", { class: "grow" }), serverActions(m, draw)),
     el("div", { class: "mono muted", style: "margin-top:6px;overflow-wrap:anywhere" }, m.command), m.error ? el("div", { class: "mcp-err", style: "margin-left:0" }, m.error) : null,
     m.tools.length ? el("details", { class: "muted", style: "font-size:12.5px;margin-top:4px" }, el("summary", {}, `${m.tools.length} tools`), m.tools.join(", ")) : null);
 }
@@ -182,12 +182,12 @@ function sAccounts(c) {
     box.append(el("h3", { style: "margin:4px 0 8px;font-size:14px" }, "Email"),
       ...S.state.mail.map(m => el("div", { class: "card" }, el("div", { class: "top" }, el("span", { class: "nm" }, m.label), el("span", { class: "tag ok" }, "connected"), el("span", { class: "grow" }),
         el("button", { class: "btn sm", onclick: async () => {
-          if (!await ask({ title: `Disconnect ${m.address}?`, text: "Rio deletes the saved app password. Your emails are not touched.", ok: "Disconnect", danger: true })) return;
+          if (!await ask({ title: `Disconnect ${m.address}?`, text: "RioFlow deletes the saved app password. Your emails are not touched.", ok: "Disconnect", danger: true })) return;
           try { await api(`/mail/${encodeURIComponent(m.address)}`, { method: "DELETE" }); } catch (e) { toast(e.message, true); }
           await refreshState(); draw();
         } }, "Disconnect")), el("div", { class: "muted", style: "margin-top:4px" }, m.address))),
       el("div", { class: "card" }, el("div", { class: "top" }, el("span", { class: "nm" }, S.state.mail.length ? "Another email account" : "Gmail, Yahoo, iCloud and more"), el("span", { class: "grow" }), el("button", { class: "btn sm primary", onclick: mailForm }, "Connect")),
-        el("div", { class: "muted", style: "font-size:12.5px;margin-top:4px" }, "Rio can search and read your emails and write new ones. It always shows you an email before it is sent, and it can't delete any.")),
+        el("div", { class: "muted", style: "font-size:12.5px;margin-top:4px" }, "RioFlow can search and read your emails and write new ones. It always shows you an email before it is sent, and it can't delete any.")),
       el("h3", { style: "margin:20px 0 8px;font-size:14px" }, "Other accounts"));
     for (const [id, a] of Object.entries(S.state.accounts)) {
       const m = S.state.mcp.find(x => x.name === id && x.account), [text, cls] = m ? TOOL_STATE[m.state] || [m.state, "warn"] : [];
@@ -195,7 +195,7 @@ function sAccounts(c) {
         m ? serverActions(m, draw) : el("button", { class: "btn sm", disabled: S.state.on_phone, onclick: e => { e.currentTarget.disabled = true; mcpAct(id, "signin", draw); } }, "Connect")),
         el("div", { class: "muted", style: "font-size:12.5px;margin-top:4px" }, a.about), m?.error ? el("div", { class: "mcp-err", style: "margin-left:0" }, m.error) : null));
     }
-    box.append(el("p", { class: "muted", style: "font-size:12.5px" }, (S.state.on_phone ? "Connect these on the PC. " : "") + "Connect opens the service's own sign-in page in your browser. Rio never sees that password. Rio asks before it changes something in these accounts, until you choose Always allow."));
+    box.append(el("p", { class: "muted", style: "font-size:12.5px" }, (S.state.on_phone ? "Connect these on the PC. " : "") + "Connect opens the service's own sign-in page in your browser. RioFlow never sees that password. RioFlow asks before it changes something in these accounts, until you choose Always allow."));
   };
   c.append(box); draw(); follow(box, draw);
 }
@@ -212,7 +212,7 @@ function mailForm() {
   };
   modal([el("div", { class: "m-head" }, "Connect your email", el("span", { class: "grow" }), el("button", { class: "icon-btn", onclick: closeModal }, icon("i-close"))),
     el("div", { class: "m-content" }, field("Email service", sel), field("Your address", address),
-      field("App password", pass, "Not your normal password. It is a separate one that you make on your account's security page, and you can cancel it there at any time. Google only offers it when 2-Step Verification is on. Rio keeps it in Windows Credential Manager."), page),
+      field("App password", pass, "Not your normal password. It is a separate one that you make on your account's security page, and you can cancel it there at any time. Google only offers it when 2-Step Verification is on. RioFlow keeps it in Windows Credential Manager."), page),
     el("div", { class: "m-foot" }, el("button", { class: "btn", onclick: () => openSettings("accounts") }, "Back"), go)], true);
 }
 function phoneButton(label, action, done) {
@@ -231,32 +231,33 @@ function remoteBox() {
 }
 function sAdvanced(c) {
   const s = S.state.settings;
-  const url = el("input", { value: s.rio_server_url, placeholder: "leave empty to run Rio here" });
+  const url = el("input", { value: s.rio_server_url, placeholder: "leave empty to run RioFlow here" });
   const ctx = el("input", { type: "number", value: s.rio_context || "", placeholder: "262144", min: 4096, step: 4096 });
   const dev = el("select", {}, ...[["auto", "Auto (fastest)"], ["gpu", "Graphics card"], ["cpu", "CPU only"]].map(([v, t]) => el("option", { value: v, selected: s.rio_device === v }, t)));
   const always = el("div", {}, s.always_allow.length ? s.always_allow.map(n => el("span", { class: "tag", style: "margin:0 6px 6px 0;display:inline-block" }, n)) : el("span", { class: "muted" }, "None"));
-  c.append(...[field("Rio server URL", url, "Use a Rio server that is already running (an OpenAI-compatible llama-server). Empty: Rio Desktop starts its own."),
-    field("Run Rio on", dev, "Auto uses the fastest engine for this PC: CUDA on NVIDIA cards, Vulkan on AMD and Intel GPUs, and the CPU when there is no usable GPU."),
-    field("Rio context size (tokens)", ctx, "The most a chat can use. Rio starts small and makes more room as a chat grows. Empty means up to the full 256K."),
-    el("button", { class: "btn primary", onclick: () => saveSettings({ rio_server_url: url.value.trim(), rio_context: +ctx.value || 0, rio_device: dev.value }, "Saved; restarting Rio") }, "Save and restart Rio"),
-    window.pywebview ? [el("h3", { style: "margin:22px 0 8px;font-size:14px" }, "Rio on your phone"),
-      el("p", { class: "muted", style: "margin:0 0 10px;font-size:13px" }, "Plug in your Android phone once, with USB debugging on. Rio installs its app there and signs it in. After that it works while Rio is running here, also with its window closed. The phone can do everything Rio can do here, so press Disconnect if you lose it."),
-      el("p", { class: "muted", style: "margin:0 0 10px;font-size:13px" }, S.state.addresses.away ? `Away from home: ready, through Tailscale (${S.state.addresses.away}). The phone needs Tailscale switched on, signed in to the same account.` : "Away from home: install Tailscale (free, tailscale.com/download) on this PC and on the phone, and sign in to the same account on both. Then open Rio on the phone once at home."),
-      el("div", { style: "display:flex;gap:8px" }, phoneButton("Connect phone", "connect", "Rio is open on your phone"),
-        S.state.phone ? phoneButton("Disconnect", "disconnect", "The phone can no longer use Rio") : null),
+  const rio = !!providerOf("rio");
+  c.append(...[rio && field("Rio 9B server URL", url, "Use a Rio 9B server that is already running (an OpenAI-compatible llama-server). Empty: RioFlow starts its own."),
+    field("Run models on", dev, "Auto uses the fastest engine for this PC: CUDA on NVIDIA cards, Vulkan on AMD and Intel GPUs, and the CPU when there is no usable GPU."),
+    rio && field("Rio 9B context size (tokens)", ctx, "The most a chat can use. RioFlow starts small and makes more room as a chat grows. Empty means up to the full 256K."),
+    el("button", { class: "btn primary", onclick: () => saveSettings({ rio_server_url: url.value.trim(), rio_context: +ctx.value || 0, rio_device: dev.value }, "Saved. A model that is loaded starts again") }, "Save"),
+    window.pywebview ? [el("h3", { style: "margin:22px 0 8px;font-size:14px" }, "RioFlow on your phone"),
+      el("p", { class: "muted", style: "margin:0 0 10px;font-size:13px" }, "Plug in your Android phone once, with USB debugging on. RioFlow installs its app there and signs it in. After that it works while RioFlow is running here, also with its window closed. The phone can do everything RioFlow can do here, so press Disconnect if you lose it."),
+      el("p", { class: "muted", style: "margin:0 0 10px;font-size:13px" }, S.state.addresses.away ? `Away from home: ready, through Tailscale (${S.state.addresses.away}). The phone needs Tailscale switched on, signed in to the same account.` : "Away from home: install Tailscale (free, tailscale.com/download) on this PC and on the phone, and sign in to the same account on both. Then open RioFlow on the phone once at home."),
+      el("div", { style: "display:flex;gap:8px" }, phoneButton("Connect phone", "connect", "RioFlow is open on your phone"),
+        S.state.phone ? phoneButton("Disconnect", "disconnect", "The phone can no longer use RioFlow") : null),
       el("div", { style: "margin-top:12px" }, field("Remote control", el("label", { class: "check" }, remoteBox(), "Let the phone and your other computers show this PC's screen and use its mouse and keyboard"), "You start it from the phone or the other computer. Ctrl+Alt+X on this PC stops it.")),
-      el("h3", { style: "margin:22px 0 8px;font-size:14px" }, "Rio on another computer"),
-      el("p", { class: "muted", style: "margin:0 0 10px;font-size:13px" }, "Use Rio Companion on a Windows laptop, or open Rio in the web browser of a Mac or any other device. It can do everything the phone can."),
+      el("h3", { style: "margin:22px 0 8px;font-size:14px" }, "RioFlow on another computer"),
+      el("p", { class: "muted", style: "margin:0 0 10px;font-size:13px" }, "Use RioFlow Companion on a Windows laptop, or open RioFlow in the web browser of a Mac or any other device. It can do everything the phone can."),
       ...S.state.devices.filter(d => !d.person).map(d => el("div", { class: "mem" }, el("span", { class: "grow" }, d.name, el("span", { class: "muted" }, ` since ${new Date(d.added * 1000).toLocaleDateString()}`)),
         el("button", { class: "btn sm", onclick: async () => {
-          if (!await ask({ title: `Remove “${d.name}”?`, text: "It can no longer use Rio, until you give it a new code.", ok: "Remove", danger: true })) return;
+          if (!await ask({ title: `Remove “${d.name}”?`, text: "It can no longer use RioFlow, until you give it a new code.", ok: "Remove", danger: true })) return;
           try { await api(`/devices/${d.id}`, { method: "DELETE" }); } catch (e) { toast(e.message, true); }
           await refreshState(); openSettings("advanced");
         } }, "Remove"))),
       el("button", { class: "btn", style: "margin-top:6px", onclick: deviceModal }, "Connect a computer")] : null,
     el("h3", { style: "margin:22px 0 8px;font-size:14px" }, "Always allowed"), always,
     s.always_allow.length ? el("button", { class: "btn sm", onclick: () => saveSettings({ always_allow: [] }, "Cleared").then(() => openSettings("advanced")) }, "Ask again for all of these") : null,
-    el("p", { class: "muted", style: "font-size:12.5px;margin-top:22px" }, "Rio Desktop keeps chats, settings and the model in your user folder under .rio. Rio is made by Arcsteel Reactor Studios."),
+    el("p", { class: "muted", style: "font-size:12.5px;margin-top:22px" }, "RioFlow keeps chats, settings and the model in your user folder under .rio. RioFlow is made by Arcsteel Reactor Studios."),
     el("p", { class: "muted", style: "font-size:12.5px" }, `Version ${S.state.version}`)].flat().filter(Boolean));
 }
 
@@ -265,20 +266,20 @@ async function memoryModal() {
   const list = el("div", { class: "mem-list" });
   const draw = async () => {
     const facts = await api("/memory"); list.textContent = "";
-    if (!facts.length) list.append(el("p", { class: "muted" }, "Nothing yet. Rio saves useful things as you chat, or add one below."));
+    if (!facts.length) list.append(el("p", { class: "muted" }, "Nothing yet. RioFlow saves useful things as you chat, or add one below."));
     for (const f of [...facts].reverse()) list.append(el("div", { class: "mem" }, el("span", { class: "grow" }, f.text),
       el("button", { class: "icon-btn", title: "Forget this", onclick: async () => { await api(`/memory/${f.id}`, { method: "DELETE" }); draw(); refreshState(); } }, icon("i-trash", "ic sm"))));
   };
   const learn = el("input", { type: "checkbox" }); learn.checked = S.state.settings.learn;
-  learn.onchange = () => saveSettings({ learn: learn.checked }, learn.checked ? "Rio learns about you as you chat" : "Rio only remembers what you ask it to");
-  const add = el("input", { placeholder: "Add something for Rio to remember, then press Enter" });
+  learn.onchange = () => saveSettings({ learn: learn.checked }, learn.checked ? "RioFlow learns about you as you chat" : "RioFlow only remembers what you ask it to");
+  const add = el("input", { placeholder: "Add something for RioFlow to remember, then press Enter" });
   add.onkeydown = async e => {
     if (e.key !== "Enter" || !add.value.trim()) return;
     try { await api("/memory", { method: "POST", body: { text: add.value } }); add.value = ""; draw(); refreshState(); } catch (er) { toast(er.message, true); }
   };
   modal([el("div", { class: "m-head" }, "Memory", el("span", { class: "grow" }), el("button", { class: "icon-btn", onclick: closeModal }, icon("i-close"))),
-    el("div", { class: "m-content" }, el("p", { class: "muted", style: "margin-top:0" }, "Rio remembers these in every chat. Delete anything you don't want kept."),
-      el("label", { class: "check", style: "margin-bottom:12px" }, learn, "Learn about me by itself: after a reply, Rio checks what you wrote for things worth remembering"), list, add)], true);
+    el("div", { class: "m-content" }, el("p", { class: "muted", style: "margin-top:0" }, "RioFlow remembers these in every chat. Delete anything you don't want kept."),
+      el("label", { class: "check", style: "margin-bottom:12px" }, learn, "Learn about me by itself: after a reply, RioFlow checks what you wrote for things worth remembering"), list, add)], true);
   await draw();
 }
 
@@ -299,7 +300,7 @@ function mcpForm() {
   };
   modal([el("div", { class: "m-head" }, "Add tools (MCP server)", el("span", { class: "grow" }), el("button", { class: "icon-btn", onclick: closeModal }, icon("i-close"))),
     el("div", { class: "m-content" },
-      field("Name", f.name, "Letters, digits, - and _. Its tools appear to Rio as name__tool."),
+      field("Name", f.name, "Letters, digits, - and _. Its tools appear to RioFlow as name__tool."),
       el("div", { class: "row2" }, field("Command or web address", f.command), field("Working folder", f.cwd)),
       field("Arguments", f.args, "Separated by spaces; use quotes for arguments with spaces."),
       field("Environment variables", f.env, "Stored in ~/.rio/mcp.json on this PC.")),

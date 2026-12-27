@@ -13,7 +13,7 @@ function updateSend() {
   const typed = !!input.value.trim() || S.attachments.length > 0, stop = S.running && !typed;
   b.classList.toggle("stop", stop);
   b.innerHTML = ""; b.append(icon(stop ? "i-stop" : "i-send"));
-  b.title = stop ? "Stop" : S.running ? "Send: Rio reads it at its next step (Enter)" : "Send (Enter)";
+  b.title = stop ? "Stop" : S.running ? "Send: RioFlow reads it at its next step (Enter)" : "Send (Enter)";
   b.disabled = !S.running && !typed && !S.queued.length;
   renderQueue();
 }
@@ -22,12 +22,12 @@ const shownText = t => t.replace(/\n\n<(voice_mode|deep_research|files_changed)>
 function renderQueue() {
   const box = $("#queue"); box.textContent = ""; box.classList.toggle("hidden", !S.chat || !S.queued.length);
   for (const q of S.queued) box.append(el("div", { class: "q-item" }, pictures(q.images), el("span", { class: "q-text", title: shownText(q.text) }, shownText(q.text).trim()),
-    el("span", { class: "q-note" }, S.running ? "Rio reads this next" : "Waiting: press send"),
+    el("span", { class: "q-note" }, S.running ? "RioFlow reads this next" : "Waiting: press send"),
     el("button", { class: "icon-btn", style: "width:24px;height:24px", title: "Take back", onclick: () => unqueue(q) }, icon("i-close", "ic sm"))));
 }
 async function unqueue(q) {
   const id = S.chat.id;
-  try { if (!(await api(`/chats/${id}/queue/${q.id}`, { method: "DELETE" })).ok) return toast("Rio has already read that message."); }
+  try { if (!(await api(`/chats/${id}/queue/${q.id}`, { method: "DELETE" })).ok) return toast("RioFlow has already read that message."); }
   catch (e) { return toast(e.message, true); }
   if (S.chat?.id !== id) return;
   dequeue(q.id);
@@ -55,7 +55,7 @@ input.addEventListener("paste", e => {
   if (!files.length || e.clipboardData.types.includes("text/plain")) return;      // copied text can carry a picture of itself
   e.preventDefault(); attach(files);
 });
-// a file dropped anywhere in the window is attached (left alone, the window would open the file instead of Rio)
+// a file dropped anywhere in the window is attached (left alone, the window would open the file instead of RioFlow)
 document.addEventListener("dragover", e => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); });
 document.addEventListener("drop", e => { if (e.dataTransfer.files.length) { e.preventDefault(); attach([...e.dataTransfer.files]); } });
 const MAX_SIDE = 1920;                 // as large as local models look at; keeps screenshots readable
@@ -73,7 +73,7 @@ async function attach(files) {
       catch { toast(`${f.name} couldn't be opened as a picture`, true); }
       continue;
     }
-    if (f.size > 1_000_000) { toast(`${f.name} is over 1 MB; ask Rio to read it from disk instead`, true); continue; }
+    if (f.size > 1_000_000) { toast(`${f.name} is over 1 MB; ask RioFlow to read it from disk instead`, true); continue; }
     const text = await f.text();
     if (text.includes("\u0000")) { toast(`${f.name} isn't a text file`, true); continue; }
     S.attachments.push({ name: f.name, text });
@@ -92,7 +92,7 @@ function renderAttachments() {
 async function pickFolder() {
   let path = null;
   if (window.pywebview?.api?.pick_folder) path = await window.pywebview.api.pick_folder(target().cwd);
-  else path = (await ask({ title: "Working folder", text: "The folder on the PC that Rio works in.", value: target().cwd, ok: "Use this folder" }))?.trim();
+  else path = (await ask({ title: "Working folder", text: "The folder on the PC that RioFlow works in.", value: target().cwd, ok: "Use this folder" }))?.trim();
   if (!path) return;
   if (S.chat) {
     try { await api(`/chats/${S.chat.id}`, { method: "PATCH", body: { cwd: path } }); S.chat.cwd = path; }
@@ -104,22 +104,22 @@ async function pickFolder() {
 function permMenu(anchor) {
   const mode = S.state.settings.permission_mode;
   showMenu(anchor, [
-    { head: "Before Rio runs commands or changes files" },
+    { head: "Before RioFlow runs commands or changes files" },
     { label: "Ask first", sub: "approve each action", sel: mode === "ask", act: () => setPerm("ask") },
-    { label: "Auto-approve", sub: "Rio acts without asking", sel: mode === "auto", act: () => setPerm("auto") },
+    { label: "Auto-approve", sub: "RioFlow acts without asking", sel: mode === "auto", act: () => setPerm("auto") },
     { head: S.state.settings.injection_guard ? "Sky Wave, and anything after a suspected prompt injection, always asks." : "Sky Wave always asks." },
   ]);
 }
 async function setPerm(mode) {
-  if (mode === "auto" && !await ask({ title: "Turn on Auto-approve?", text: "Rio will run commands, edit files and add MCP servers without asking.", ok: "Turn on" })) return;
+  if (mode === "auto" && !await ask({ title: "Turn on Auto-approve?", text: "RioFlow will run commands, edit files and add MCP servers without asking.", ok: "Turn on" })) return;
   await api("/settings", { method: "PATCH", body: { permission_mode: mode } });
   await refreshState();
 }
 async function toggleSky() {
-  if (!S.chat && !S.state.on_phone) return toast("Start a chat first. Rio can also ask for Sky Wave when it needs it.");
+  if (!S.chat && !S.state.on_phone) return toast("Start a chat first. RioFlow can also ask for Sky Wave when it needs it.");
   if (S.state.on_phone && S.mode === "chat") return toast("Sky Wave works in Code chats. Switch to Code first.");
   const on = !!S.chat && S.state.skywave.chat === S.chat.id;
-  if (!on && !await ask({ title: "Turn on Sky Wave for this chat?", text: "Rio will be able to see app windows and click, type and launch apps on this PC until you stop it (Ctrl+Alt+X on the PC).", ok: "Turn on" })) return;
+  if (!on && !await ask({ title: "Turn on Sky Wave for this chat?", text: "RioFlow will be able to see app windows and click, type and launch apps on this PC until you stop it (Ctrl+Alt+X on the PC).", ok: "Turn on" })) return;
   if (!S.chat) await openChat((await api("/chats", { method: "POST", body: { ...S.draft, mode: "code" } })).id);
   await api(`/chats/${S.chat.id}/skywave`, { method: "POST", body: { on: !on } });
   await refreshState();

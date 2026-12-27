@@ -1,4 +1,4 @@
-"""The API of the live pictures: Rio's browser, Sky Wave, and the phone's remote control."""
+"""The API of the live pictures: RioFlow's browser, Sky Wave, and the phone's remote control."""
 from __future__ import annotations
 
 import time
@@ -58,7 +58,7 @@ def browser_input(ev: dict = Body(...)):
 
 @routes.post("/api/browser/outside")
 def browser_outside(request: Request, body: dict = Body(...)):
-    """Open an address in the user's own browser on this PC, for example when a site doesn't accept Rio's."""
+    """Open an address in the user's own browser on this PC, for example when a site doesn't accept RioFlow's."""
     if request.state.phone:
         raise ValueError("This opens on the PC. On the phone, use the phone's own browser.")
     url = str(body.get("url", ""))

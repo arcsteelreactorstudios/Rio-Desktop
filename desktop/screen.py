@@ -1,6 +1,6 @@
 """Pictures of the main screen, taken, shrunk and compared by Windows itself.
 
-ctypes lets go of Python's lock during each call, so watching the screen doesn't hold up the rest of Rio (doing the
+ctypes lets go of Python's lock during each call, so watching the screen doesn't hold up the rest of RioFlow (doing the
 same with Pillow made every other request wait seconds).
 """
 from __future__ import annotations

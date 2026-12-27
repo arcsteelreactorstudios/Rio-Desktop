@@ -14,13 +14,13 @@ import threading
 from desktop import config, people
 
 FILE = config.IDENTITY / "MEMORY.md"
-OLD_FILE = config.HOME / "memory.json"         # up to Rio 1.0.20
+OLD_FILE = config.HOME / "memory.json"         # up to RioFlow 1.0.20
 MAX_IN_PROMPT = 80                     # the newest facts go into the system prompt
 _lock = threading.RLock()
 
 
 def _move_old():
-    """Bring the facts of an older Rio over, once; its file stays next to it as a backup."""
+    """Bring the facts of an older RioFlow over, once; its file stays next to it as a backup."""
     with _lock:
         if FILE.exists() or not OLD_FILE.exists():
             return

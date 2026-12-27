@@ -1,7 +1,7 @@
-"""Every tool Rio Desktop gives the model, with the schemas Rio was trained on where they exist.
+"""Every tool RioFlow gives the model, with the schemas RioFlow was trained on where they exist.
 
 Claude Code-style: Read, Write, Edit, Bash, BashOutput, KillShell, PowerShell, Glob, Grep, WebFetch,
-web_search, TodoWrite, Agent (parallel sub-agents). Rio's own: run_python, calculator,
+web_search, TodoWrite, Agent (parallel sub-agents). RioFlow's own: run_python, calculator,
 get_current_datetime, get_weather, save_memory, recall_memory. Plus MCP management, the browser pane
 (browser_*) and Sky Wave desktop control (request_sky_wave, desktop_*, launch_app).
 
@@ -421,7 +421,7 @@ def t_request_code(ctx, title, brief):
         return {"error": "already in Code mode: do the work here"}
     new_id = ctx.handoff(title, brief)
     ctx.emit({"type": "handoff", "chat_id": new_id})
-    return {"switched": True, "note": "The user is now in Code mode, where Rio is working on your brief."}
+    return {"switched": True, "note": "The user is now in Code mode, where RioFlow is working on your brief."}
 
 
 def t_agent(ctx, description, prompt, subagent_type=None, run_in_background=False):
@@ -532,7 +532,7 @@ def t_schedule(ctx, **spec):
     chat = chats.load_chat(ctx.chat_id)
     task = tasks.put({**spec, "mode": chats.mode_of(chat), **{k: chat[k] for k in ("cwd", "provider", "model")}})
     return {"id": task["id"], "when": task["when"], "next": time.strftime("%Y-%m-%d %H:%M", time.localtime(task["next"])),
-            "note": "Rio has to be running then (in the background is enough), and the PC awake."}
+            "note": "RioFlow has to be running then (in the background is enough), and the PC awake."}
 
 
 def t_list_tasks(ctx):
@@ -562,7 +562,7 @@ def t_notify(ctx, message, needs_answer=False):
         return {"error": "You sent one less than 30 seconds ago. Put everything into one message."}
     _notified[ctx.chat_id] = time.time()
     title = chats.load_chat(ctx.chat_id)["title"]
-    notices.push("needs" if needs_answer else "message", f"Rio needs you: {title}" if needs_answer else f"Rio: {title}", str(message).strip(), ctx.chat_id)
+    notices.push("needs" if needs_answer else "message", f"RioFlow needs you: {title}" if needs_answer else f"RioFlow: {title}", str(message).strip(), ctx.chat_id)
     return {"sent": True}
 
 
@@ -669,7 +669,7 @@ def t_read_chat(ctx, chat, messages=10):
     from desktop import engine
     c = engine.load_chat(engine.find_chat(chat)["id"])
     said = [m for m in c["messages"] if m["role"] in ("user", "assistant") and (m.get("content") or "").strip()]
-    who = {"user": "User", "assistant": "Rio"}
+    who = {"user": "User", "assistant": "RioFlow"}
     return "\n\n".join([f"Chat: {c['title']} ({'working' if engine.is_active(c['id']) else 'idle'})"] + [
         f"{'Another chat' if m.get('from') else who[m['role']]}: {_clip(m['content'], 2000)}"
         for m in said[-min(max(int(messages or 10), 1), 30):]])
@@ -851,7 +851,7 @@ tool(_fn("email_send", "Send an email from the user's address. The user sees it 
           "cc": S, "reply_to": S, "folder": {"type": "string", "enum": ["inbox", "sent", "all"], "description": "where the email you answer is"},
           "account": S}, ["to", "body"]), lambda ctx, **a: mail.send(**a), True)
 EMAIL_TOOLS = ["email_search", "email_read", "email_send"]
-tool(_fn("browser_navigate", "Open a URL (or search words) in Rio's browser, shown live to the user in the browser "
+tool(_fn("browser_navigate", "Open a URL (or search words) in RioFlow's browser, shown live to the user in the browser "
          "pane. Returns the page's numbered interactive elements. Use 'back' or 'forward' to move in history.",
          {"url": S}, ["url"]), t_b_nav)
 tool(_fn("browser_snapshot", "Get the current page: URL, title, numbered interactive elements and visible text.",
@@ -870,19 +870,19 @@ tool(_fn("request_sky_wave", "Ask the user to turn on Sky Wave, which lets you o
          "files, shell or the browser. Give a short reason; name `app` to launch it straight away.",
          {"reason": S, "app": {**S, "description": "Optional app to launch and control, e.g. 'Notepad', 'Spotify'"}},
          ["reason"]), t_request_sky, True)
-tool(_fn("request_code_mode", "Ask the user to switch to Code mode, where Rio can write, run and test code and "
+tool(_fn("request_code_mode", "Ask the user to switch to Code mode, where RioFlow can write, run and test code and "
          "work with files and apps on their PC. Call it when the user wants you to build, write, fix or change a "
          "program, script, website or files. `brief` is everything Code mode needs to do the job well: the goal, "
          "requirements, details and preferences from this conversation, and how to check it works.",
          {"title": {**S, "description": "3-6 word name for the job"}, "brief": S}, ["title", "brief"]),
      t_request_code, True)
-tool(_fn("list_chats", "List the user's other Rio chats: id, title, mode, folder and whether Rio is working there now.",
+tool(_fn("list_chats", "List the user's other RioFlow chats: id, title, mode, folder and whether RioFlow is working there now.",
          {}), t_list_chats)
-tool(_fn("read_chat", "Read the latest messages of another Rio chat, for example to see how its work is going.",
+tool(_fn("read_chat", "Read the latest messages of another RioFlow chat, for example to see how its work is going.",
          {"chat": {**S, "description": "Chat id from list_chats, or its exact title"},
           "messages": {**I, "description": "How many of the latest messages (default 10, at most 30)"}}, ["chat"]),
      t_read_chat)
-tool(_fn("message_chat", "Send a message to Rio in another chat, which then works on it. That chat sees only this "
+tool(_fn("message_chat", "Send a message to RioFlow in another chat, which then works on it. That chat sees only this "
          "message and its own history, so include every detail it needs. An answer comes back as a new message.",
          {"chat": {**S, "description": "Chat id from list_chats, or its exact title"}, "message": S},
          ["chat", "message"]), t_message_chat, True)
@@ -1055,6 +1055,6 @@ def describe(name: str, args: dict, cwd: str) -> dict:
         return {"summary": a.get("title") or "Code mode", "detail": a.get("brief", ""), "codemode": True}
     if name == "request_sky_wave":
         app = a.get("app")
-        return {"summary": "Rio wants to use Sky Wave to control your PC" + (f" and open {app}" if app else ""),
+        return {"summary": "RioFlow wants to use Sky Wave to control your PC" + (f" and open {app}" if app else ""),
                 "detail": a.get("reason", ""), "skywave": True}
     return {"summary": f"Use {name}", "detail": _clip(json.dumps(a, indent=1, ensure_ascii=False), 3000)}

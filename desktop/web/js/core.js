@@ -30,7 +30,7 @@ async function api(path, { method = "GET", body, wait = method === "GET" ? 60000
   const r = await fetch("/api" + path, {
     method, headers: { "X-Rio-Token": TOKEN, "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body), signal: wait ? AbortSignal.timeout(wait) : undefined,
-  }).catch(() => { throw new Error("Rio on the PC didn't answer"); });
+  }).catch(() => { throw new Error("RioFlow on the PC didn't answer"); });
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && localStorage.getItem("rio_key")) {                  // the user removed this computer
     localStorage.removeItem("rio_key"); sessionStorage.removeItem("rio_t"); location.reload();
@@ -52,7 +52,7 @@ const S = {
   attachments: [],
   picks: {},                         // question form -> what you chose so far (a redraw keeps it)
   drafts: {},                        // chat id ("" is the home screen) -> what you typed there and didn't send
-  queued: [],                        // your messages Rio hasn't read yet
+  queued: [],                        // your messages RioFlow hasn't read yet
   running: false,
   stream: null,                      // AbortController of the event stream
   fresh: [],                         // what the reply being written has drawn so far
@@ -63,8 +63,8 @@ const S = {
   mode: null,                        // "chat" or "code"; starts as the mode open when the app last closed
 };
 const MODE_TEXT = {
-  chat: { greet: "What's on your mind", input: "Chat with Rio…", hint: "Chat mode: ask, explore and look things up. When you want something built, Rio will offer to switch to Code." },
-  code: { greet: "What are we building", input: "Give Rio a job: build, fix, run, test…", hint: "Code mode: Rio writes, runs and tests code in your work folder, asking before it changes anything." },
+  chat: { greet: "What's on your mind", input: "Chat with RioFlow…", hint: "Chat mode: ask, explore and look things up. When you want something built, RioFlow will offer to switch to Code." },
+  code: { greet: "What are we building", input: "Give RioFlow a job: build, fix, run, test…", hint: "Code mode: RioFlow writes, runs and tests code in your work folder, asking before it changes anything." },
 };
 const target = () => S.chat || S.draft;
 
@@ -85,7 +85,7 @@ function hideMenu() { $("#menu").classList.add("hidden"); }
 document.addEventListener("mousedown", e => { if (!e.target.closest("#menu")) hideMenu(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") { hideMenu(); closeModal(); } });
 function modal(card, small = false) { const c = $("#modalCard"); c.className = "modal-card" + (small ? " small" : ""); c.textContent = ""; c.append(...card); $("#modal").classList.remove("hidden"); }
-/** Rio's own popup. Resolves to the typed text when `value` is given, otherwise true; null when cancelled. */
+/** RioFlow's own popup. Resolves to the typed text when `value` is given, otherwise true; null when cancelled. */
 function ask({ title, text = "", value, hint = "", ok = "OK", danger = false, secret = false }) {
   return new Promise(done => {
     const typing = value !== undefined;

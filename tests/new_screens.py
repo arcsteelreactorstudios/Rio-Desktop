@@ -1,4 +1,4 @@
-"""Artifacts, Rio's own tools and helpers on the screen, and Rio in the browser of another computer. Made-up data."""
+"""Artifacts, RioFlow's own tools and helpers on the screen, and RioFlow in the browser of another computer. Made-up data."""
 import json
 import os
 import sys
@@ -122,11 +122,11 @@ with sync_playwright() as p:
     ok("code stays text", "</script><b>hi" in see("Hello in Rust").inner_text())
     ok("notes", see("Notes").locator("h1, h2, h3").first.inner_text() == "Title")
     ok("a mistake in a page is shown", until(g, lambda: "nope" in see("Broken").inner_text()), art("Broken").inner_text())
-    art("Broken").locator("button", has_text="Ask Rio").click()
-    ok("and can be sent to Rio", "Please fix it" in g.input_value("#input"))
+    art("Broken").locator("button", has_text="Ask RioFlow").click()
+    ok("and can be sent to RioFlow", "Please fix it" in g.input_value("#input"))
     g.fill("#input", "")
     nosy = see("Nosy").frame_locator("iframe").locator("#o")
-    ok("a page can't get at Rio", until(g, lambda: nosy.inner_text() == "store no, page no, undefined, net no"), nosy.inner_text())
+    ok("a page can't get at RioFlow", until(g, lambda: nosy.inner_text() == "store no, page no, undefined, net no"), nosy.inner_text())
     art("Sales").locator("button", has_text="Code").click()
     ok("its code", "linear-gradient" in art("Sales").inner_text())
     art("Sales").locator("button", has_text="Enlarge").click()
@@ -151,7 +151,7 @@ with sync_playwright() as p:
     g.wait_for_selector("#modalCard textarea")
     g.locator("#modalCard input[type=password]").fill("abc12345")
     g.locator("#modalCard button", has_text="Save key").click()
-    ok("a key is kept", until(g, lambda: ("Rio tool keys", "SOME_API_KEY") in st))
+    ok("a key is kept", until(g, lambda: ("RioFlow tool keys", "SOME_API_KEY") in st))
     g.locator("#modalCard textarea").last.fill('{"question": "goats?"}')
     g.locator("#modalCard button", has_text="Try it").click()
     ok("tried from the settings", until(g, lambda: g.inner_text(".tool-out") == "GOATS?"), g.inner_text(".tool-out"))
@@ -177,7 +177,7 @@ with sync_playwright() as p:
     L.fill("input[autocomplete=one-time-code]", "0000 0000")
     L.click(".sign-in button[type=submit]")
     ok("a wrong code is explained", until(L, lambda: L.inner_text(".sign-bad") != ""))
-    g.evaluate("window.pywebview = { api: {} }; openSettings('advanced')")          # only Rio's own window offers this
+    g.evaluate("window.pywebview = { api: {} }; openSettings('advanced')")          # only RioFlow's own window offers this
     g.locator("#modalCard button", has_text="Connect a computer").click()
     g.wait_for_selector(".pair-code")
     g.screenshot(path=O + "/pair.png")

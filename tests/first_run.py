@@ -13,7 +13,7 @@ A=lambda s,*v:P("/identity/answer",{"step":s,"answer":list(v)})
 # upgrade: memory moved, name known, settings untouched
 assert [f["text"] for f in G("/memory")]==["Likes tea","Uses Python"] and (H/"memory.json.bak").exists() and not (H/"memory.json").exists()
 f=(H/"identity/MEMORY.md"); f.write_text(f.read_text()+"\nmy own note\n"); memory.add("New fact"); memory.remove(G("/memory")[0]["id"]); t=f.read_text(); assert "my own note" in t and "Likes tea" not in t and "- New fact" in t
-m=G("/identity"); assert m["at"]=="ai_name" and not m["started"] and m["steps"][1]["answer"]=="Sam"; print("PASS older Rio: memory and name kept, meeting offered")
+m=G("/identity"); assert m["at"]=="ai_name" and not m["started"] and m["steps"][1]["answer"]=="Sam"; print("PASS older RioFlow: memory and name kept, meeting offered")
 chat=chats.new_chat(str(H),mode="code"); sp=lambda **k:prompts.system_prompt({**chat,**k})
 assert "running on the model Rio 9B" in sp() and "no name of your own yet" in sp() and "Name: Sam" in sp(); print("PASS before the meeting it says its model and that it needs a name")
 m=A("ai_name","You can call yourself Nova!"); assert m["steps"][0]["answer"]=="Nova" and m["at"]=="user_name" and "what should I call you" in m["reply"],m["reply"]

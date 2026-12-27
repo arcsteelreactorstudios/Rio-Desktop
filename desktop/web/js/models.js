@@ -10,8 +10,8 @@ const EFFORT_INFO = {
 function effortOf() { return target().effort || S.state?.settings.effort || "medium"; }
 function modelName(t = target()) { const p = providerOf(t.provider); return p ? nameOf(p, t.model) : t.model || "pick a model"; }
 const prefsOf = (p, m) => S.state?.settings.models[`${p.id}|${m}`] || {};
-const nameOf = (p, m) => prefsOf(p, m).name || (p.id === "rio" ? "Rio" : m || "pick a model");
-const inRio = pid => pid === "rio" || pid === "downloads";          // both run in Rio's own engine, one model at a time
+const nameOf = (p, m) => prefsOf(p, m).name || (p.id === "rio" ? "Rio 9B" : m || "pick a model");
+const inRio = pid => pid === "rio" || pid === "downloads";          // both run in RioFlow's own engine, one model at a time
 const rioHolds = t => S.state.runtime.model === t.model;
 const provName = p => (p.id !== "downloads" && p.models?.length === 1 && prefsOf(p, p.models[0]).name) || p.label;       // one model: the server goes by its name
 const isDefault = (p, m) => S.state.default_model.provider === p.id && S.state.default_model.model === m;
@@ -23,13 +23,13 @@ async function saveModel(p, model, changes, done) {
 function customizeModel(p, model) {                          // its name and its system prompt
   return new Promise(done => {
     const was = prefsOf(p, model);
-    const name = el("input", { class: "ask-in", maxlength: "60", placeholder: p.id === "rio" ? "Rio" : model, autocomplete: "off", spellcheck: "false", "aria-label": "Name" });
+    const name = el("input", { class: "ask-in", maxlength: "60", placeholder: p.id === "rio" ? "Rio 9B" : model, autocomplete: "off", spellcheck: "false", "aria-label": "Name" });
     const prompt = el("textarea", { class: "ask-in", rows: "8", maxlength: "40000", placeholder: "You are…", "aria-label": "System prompt" });
     name.value = was.name || ""; prompt.value = was.prompt || "";
     const form = el("form", { onsubmit: async e => { e.preventDefault(); if (await saveModel(p, model, { name: name.value, prompt: prompt.value }, "Model saved")) box.close(); } },
       el("div", { class: "ask-t" }, `Customize ${nameOf(p, model)}`),
       el("div", { class: "ask-x" }, "Name. Leave it empty for the original name."), name,
-      el("div", { class: "ask-x", style: "margin-top:14px" }, "System prompt: who this model is and how it behaves. Rio's tools and approvals still work. It counts from your next message, in every chat with this model."), prompt,
+      el("div", { class: "ask-x", style: "margin-top:14px" }, "System prompt: who this model is and how it behaves. RioFlow's tools and approvals still work. It counts from your next message, in every chat with this model."), prompt,
       el("div", { class: "ask-b" }, el("button", { class: "btn", type: "button", onclick: () => box.close() }, "Cancel"), el("button", { class: "btn primary", type: "submit" }, "Save")));
     const box = el("dialog", { class: "ask", "aria-label": "Customize model" }, form);
     box.addEventListener("keydown", e => e.stopPropagation());
@@ -44,7 +44,7 @@ function renderComposer() {
 }
 
 function modelMenu(anchor) {
-  const items = [{ head: "Higher effort makes Rio more thorough, but slower." }];
+  const items = [{ head: "Higher effort makes RioFlow more thorough, but slower." }];
   for (const [k, [label, sub]] of Object.entries(EFFORT_INFO)) items.push({ label, sub, sel: effortOf() === k, act: () => pickEffort(k) });
   for (const p of S.state.providers) {
     items.push({ head: provName(p) + (p.local ? " · on this PC" : "") });
@@ -112,11 +112,11 @@ const ctxName = n => (n % 1048576 === 0 ? `${n / 1048576}M` : n % 1024 === 0 ? `
 async function contextMenu(anchor) {
   const pid = target().provider, used = S.chat && S.context ? S.context.used : 0;
   const items = S.chat && S.context ? [{ head: contextText(S.context)[1] },
-    { label: "Compact this chat now", sub: "Rio does it by itself at 80%, or at 400K tokens", act: compactNow }] : [];
+    { label: "Compact this chat now", sub: "RioFlow does it by itself at 80%, or at 400K tokens", act: compactNow }] : [];
   if (isMember()) return showMenu(anchor, items);
   let c;
   try { c = await api(`/providers/${pid}/context?model=${encodeURIComponent(target().model)}`); } catch (e) { return toast(e.message, true); }
-  if (!c.max) return showMenu(anchor, [...items, { head: "Rio can only change this for models running in llama.cpp on this PC." }]);
+  if (!c.max) return showMenu(anchor, [...items, { head: "RioFlow can only change this for models running in llama.cpp on this PC." }]);
   const sizes = [...new Set([...CTX_SIZES.filter(n => n <= c.max), c.size, c.max])].sort((a, b) => a - b);
   items.push({ head: "Context size · changing it restarts the model" });
   for (const n of sizes) items.push({ label: ctxName(n), sub: n < used ? "too small for this chat" : n === c.max ? "most this model supports" : "", sel: n === c.size, act: () => setContext(pid, n) });
@@ -146,7 +146,7 @@ async function compactNow() {
   try {
     const r = await api(`/chats/${id}/compact`, { method: "POST" });
     if (S.chat?.id !== id) return;
-    if (r.queued) return toast("Rio will compact this chat at its next step");
+    if (r.queued) return toast("RioFlow will compact this chat at its next step");
     S.running = true; updateSend(); renderSidebar(); subscribe(0);
   } catch (e) { toast(e.message, true); }
 }
@@ -186,6 +186,7 @@ async function setLaunch(p) {
 
 // ------------------------------------------------------------------ runtime banner
 function renderRuntime() {
+  if (fillGetting($("#runtimeNote"), target())) return;
   const t = target(), held = rioHolds(t), rt = held ? S.state.runtime : { state: "idle" }; const note = $("#runtimeNote");
   if (rt.state === "ready" || !inRio(t.provider)) { note.classList.add("hidden"); return; }
   note.className = "runtime-note" + (rt.state === "error" ? " error" : "");
@@ -193,10 +194,10 @@ function renderRuntime() {
   note.append(icon("rio-logo"), el("span", {}, rt.message || (rt.state === "idle" ? `${modelName()} loads when you send a message` : `Getting ${modelName()} ready…`)));
   if (rt.progress != null) note.append(el("span", { class: "bar" }, el("i", { style: `width:${Math.round(rt.progress * 100)}%` })));
   if (rt.state === "error") note.append(el("button", { class: "btn sm", onclick: async () => { await api("/runtime/retry", { method: "POST" }); refreshState(); } }, "Try again"));
-  if (!isMember() && t.provider === "rio" && (rt.state === "error" || rt.state === "downloading")) note.append(el("button", { class: "btn sm", onclick: useModelFile }, "I have the file"));
+  if (!isMember() && t.provider === "rio" && rt.state === "error") note.append(el("button", { class: "btn sm", onclick: useModelFile }, "I have the file"));
 }
 async function useModelFile() {
-  const path = window.pywebview?.api?.pick_file ? await window.pywebview.api.pick_file() : (await ask({ title: "Rio model file", text: "Full path of the Rio .gguf file on the PC.", value: "", ok: "Use this file" }))?.trim();
+  const path = window.pywebview?.api?.pick_file ? await window.pywebview.api.pick_file() : (await ask({ title: "Rio 9B model file", text: "Full path of the Rio 9B .gguf file on the PC.", value: "", ok: "Use this file" }))?.trim();
   if (!path) return;
   try { await api("/runtime/model", { method: "POST", body: { path } }); refreshState(); } catch (e) { toast(e.message, true); }
 }

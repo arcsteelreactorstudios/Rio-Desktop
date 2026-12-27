@@ -1,4 +1,4 @@
-# PyInstaller spec for Rio Desktop: a one-folder build in dist/Rio.
+# PyInstaller spec for RioFlow: a one-folder build in dist/Rio.
 #   .venv\Scripts\pyinstaller packaging\rio.spec --noconfirm --distpath packaging\dist --workpath packaging\build
 import sys
 from pathlib import Path

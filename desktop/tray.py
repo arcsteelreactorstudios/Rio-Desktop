@@ -1,7 +1,7 @@
-"""Rio in the background: closing the window only hides it, and an icon by the clock brings it back or quits.
+"""RioFlow in the background: closing the window only hides it, and an icon by the clock brings it back or quits.
 
-Rio's work runs in this process, not in the window, so chats, the phone and Sky Wave carry on. Two named Windows
-events let other programs reach this one: opening Rio again shows the window, and the installer asks it to quit.
+RioFlow's work runs in this process, not in the window, so chats, the phone and Sky Wave carry on. Two named Windows
+events let other programs reach this one: opening RioFlow again shows the window, and the installer asks it to quit.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ _k32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
 
 
 def signal(name: str) -> bool:
-    """Reach the Rio that is already running. False when there is none (or it is too old to listen)."""
+    """Reach the RioFlow that is already running. False when there is none (or it is too old to listen)."""
     handle = _k32.OpenEventW(0x0002, False, name)                  # EVENT_MODIFY_STATE
     if not handle:
         return False
@@ -52,7 +52,7 @@ class Tray:
         self.window.hide()
         if not self.told:
             self.told = True
-            self.notify("Rio is still running", "Your chats keep going. Click this icon to open Rio, or right-click it to quit.")
+            self.notify("RioFlow is still running", "Your chats keep going. Click this icon to open RioFlow, or right-click it to quit.")
         return False
 
     def show(self):
@@ -71,7 +71,7 @@ class Tray:
         self.window.destroy()
 
     def _ask_quit(self):
-        if busy() and _u32.MessageBoxW(None, "Rio is still working on a chat. Quit and stop it?", "Quit Rio", 0x40134) != 6:
+        if busy() and _u32.MessageBoxW(None, "RioFlow is still working on a chat. Quit and stop it?", "Quit RioFlow", 0x40134) != 6:
             return                                                 # yes/no, "no" preselected, on top
         self.quit()
 
@@ -95,10 +95,10 @@ class Tray:
         def later(action):                                         # never block the window's own thread
             return lambda *_: threading.Thread(target=action, daemon=True).start()
         menu = forms.ContextMenuStrip()
-        menu.Items.Add("Open Rio").Click += later(self.show)
-        menu.Items.Add("Quit Rio").Click += later(self._ask_quit)
+        menu.Items.Add("Open RioFlow").Click += later(self.show)
+        menu.Items.Add("Quit RioFlow").Click += later(self._ask_quit)
         icon = forms.NotifyIcon()
-        icon.Icon, icon.Text, icon.ContextMenuStrip = self.window.native.Icon, "Rio", menu
+        icon.Icon, icon.Text, icon.ContextMenuStrip = self.window.native.Icon, "RioFlow", menu
         icon.MouseClick += lambda _, e: later(self.show)() if e.Button == forms.MouseButtons.Left else None
         icon.BalloonTipClicked += later(self._open)
         icon.Visible = True
@@ -118,7 +118,7 @@ class Tray:
 
     # ------------------------------------------------------------ messages
     def _watch(self):
-        """Show what the user should hear about, and keep the PC from falling asleep while Rio works."""
+        """Show what the user should hear about, and keep the PC from falling asleep while RioFlow works."""
         watcher, seen, remote = notices.Watcher(), notices.latest(), False
         tick = threading.Event()
         while not tick.wait(1.5):

@@ -30,7 +30,7 @@ def new_chat(cwd: str | None = None, provider: str | None = None, model: str | N
     if not provider:
         provider, model = config.default_model().values()
     chat = {"id": uuid.uuid4().hex[:12], "title": "New chat", "created": now, "updated": now,
-            "provider": provider, "model": model or "rio",
+            "provider": provider, "model": model or ("rio" if provider == config.RIO_PROVIDER_ID else ""),
             "cwd": cwd or config.load()["default_cwd"], "messages": [], "todos": [],
             "effort": effort if effort in EFFORTS else config.load().get("effort", "medium"),
             "mode": mode if mode in ("chat", "code") else "code", **({"owner": owner} if owner else {})}
@@ -163,13 +163,13 @@ def parse_args(raw: str):
 
 
 def unanswered(chat: dict) -> bool:
-    """The chat ends without Rio's reply (the engine crashed or the app closed)."""
+    """The chat ends without RioFlow's reply (the engine crashed or the app closed)."""
     last = next((m for m in reversed(chat["messages"]) if m["role"] != "compact"), None)
     return bool(last) and (last["role"] != "assistant" or bool(last.get("tool_calls")))
 
 
 def outputs(chat: dict) -> list[str]:
-    """Files Rio created or changed in this chat, newest last."""
+    """Files RioFlow created or changed in this chat, newest last."""
     ok = {m["tool_call_id"] for m in chat["messages"] if m["role"] == "tool" and not m.get("is_error")}
     seen: dict[str, None] = {}
     for m in chat["messages"]:

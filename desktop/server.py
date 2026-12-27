@@ -1,7 +1,7 @@
-"""Rio Desktop's local API, served to the app window on 127.0.0.1.
+"""RioFlow's local API, served to the app window on 127.0.0.1.
 
 Every /api request must carry the session token (X-Rio-Token header, or ?t= for <img> streams), so other
-programs and web pages on this PC cannot drive Rio, run commands or read chats through this port.
+programs and web pages on this PC cannot drive RioFlow, run commands or read chats through this port.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from desktop.skywave import SKY, STOP_HOTKEY
 
 TOKEN = secrets.token_urlsafe(24)
 WEB = Path(__file__).parent / "web"
-app = FastAPI(title="Rio Desktop", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="RioFlow", docs_url=None, redoc_url=None, openapi_url=None)
 
 
 @app.middleware("http")
@@ -43,7 +43,7 @@ async def guard(request: Request, call_next):
         request.state.phone = not secrets.compare_digest(sent, TOKEN.encode())
         request.state.who, request.state.device = who, device["id"] if device else ""
         if who and not people.may(request.method, path):
-            return JSONResponse({"error": "Only the admin of this Rio can do this."}, 403)
+            return JSONResponse({"error": "Only the admin of this RioFlow can do this."}, 403)
         part = path.split("/")                               # everyone sees their own chats only, the admin too
         if len(part) > 3 and part[2] in ("chats", "images", "artifacts") and path != "/api/chats/find":
             owner = await run_in_threadpool(chats.owner, part[3])

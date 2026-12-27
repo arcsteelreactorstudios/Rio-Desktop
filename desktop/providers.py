@@ -2,7 +2,7 @@
 
 Conversations are kept in OpenAI's chat format (user / assistant with tool_calls / tool). Two kinds of
 provider read it:
-  * "openai": any OpenAI-compatible /chat/completions API: Rio's own llama-server, Ollama, LM Studio,
+  * "openai": any OpenAI-compatible /chat/completions API: RioFlow's own llama-server, Ollama, LM Studio,
     OpenAI, Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI...
   * "anthropic": Claude through the official Anthropic SDK (Messages API). Claude's own content blocks
     (thinking blocks included) are kept on the message as `_raw` and sent back unchanged.
@@ -35,11 +35,11 @@ def _new_id() -> str:
 
 
 def endpoint(provider: dict) -> tuple[str, str]:
-    """(base_url, api_key) for a provider; Rio's base is wherever its server is running."""
+    """(base_url, api_key) for a provider; RioFlow's base is wherever its server is running."""
     if provider["id"] in config.IN_RIO:
         if not RUNTIME.ready():
             st = RUNTIME.status
-            raise RuntimeError(f"{'Rio' if RUNTIME.model == 'rio' else RUNTIME.model} is still getting ready ({st['state']}: {st['message']}). "
+            raise RuntimeError(f"{'Rio 9B' if RUNTIME.model == 'rio' else RUNTIME.model} is still getting ready ({st['state']}: {st['message']}). "
                                "You can pick another model meanwhile.")
         return RUNTIME.url, ""
     return provider["base_url"], config.api_key(provider["id"])
@@ -118,7 +118,7 @@ def _server_url(provider: dict) -> str:
 
 
 def context_limits(provider: dict, model: str = "") -> dict:
-    """{"size", "max"} of a model whose context size Rio can change; max is 0 when it can't."""
+    """{"size", "max"} of a model whose context size RioFlow can change; max is 0 when it can't."""
     if provider["id"] == config.DOWNLOADS_ID:
         return catalogue.context(model)
     if _runs_here(provider):
@@ -127,14 +127,14 @@ def context_limits(provider: dict, model: str = "") -> dict:
 
 
 def set_context(provider: dict, size: int, model: str = "") -> dict:
-    """Restart a llama-server on this PC with another context size (Rio's own engine uses the rio_context setting)."""
+    """Restart a llama-server on this PC with another context size (RioFlow's own engine uses the rio_context setting)."""
     if provider["id"] == config.DOWNLOADS_ID:
         if RUNTIME.model == model:
             RUNTIME.unload()                                  # the next message loads it with the new size
         catalogue.set_context(model, size)
         return catalogue.context(model)
     if _runs_here(provider):
-        raise ValueError("Rio's own context size is changed with the rio_context setting")
+        raise ValueError("RioFlow's own context size is changed with the rio_context setting")
     try:
         return local_server.resize(_server_url(provider), size)
     finally:
@@ -176,7 +176,7 @@ UNSEEN = "\n\n[The user attached a picture here, but you can't see it. Tell them
 
 def sees(provider: dict) -> bool:
     """Whether a picture can be sent: False only when the model is known not to take them."""
-    if _runs_here(provider):                                   # Rio's own model is loaded without a vision part
+    if _runs_here(provider):                                   # RioFlow's own model is loaded without a vision part
         return False
     if provider["kind"] == "anthropic":
         return True
@@ -218,7 +218,7 @@ def stream_turn(provider: dict, model: str, system: str, messages: list[dict], t
         need = _room_needed(system, messages, tools) + RIO_MAX_TOKENS[effort] if want == "rio" else 0
         while True:
             if RUNTIME.too_small(need):
-                yield {"server": "This chat got longer. Rio is making more room for it…", "again": False}
+                yield {"server": "This chat got longer. RioFlow is making more room for it…", "again": False}
             RUNTIME.ensure(cancel, want, need)
             if degrees := RUNTIME.heat():
                 yield {"server": f"The graphics card is hot ({degrees} °C). Going on when it has cooled down…", "again": False}
@@ -232,7 +232,7 @@ def stream_turn(provider: dict, model: str, system: str, messages: list[dict], t
                 if want != "rio" or not RUNTIME.too_small(need):
                     raise
             except requests.RequestException as exc:
-                raise RuntimeError(f"{'Rio' if want == 'rio' else want} stopped in the middle of this reply. Press Try again.") from exc
+                raise RuntimeError(f"{'Rio 9B' if want == 'rio' else want} stopped in the middle of this reply. Press Try again.") from exc
 
 
 def _room_needed(system: str, messages: list[dict], tools: list[dict]) -> int:
@@ -271,7 +271,7 @@ def _lost(provider: dict, exc: Exception) -> str:
 
 
 def _launched_turn(provider, model, system, messages, tools, cancel, effort):
-    """A turn on a server Rio can launch: it is started when it is off, and started again when it dies while answering."""
+    """A turn on a server RioFlow can launch: it is started when it is off, and started again when it dies while answering."""
     name = provider["label"]
     again, dropped = False, 0
     while True:
@@ -298,7 +298,7 @@ def _launched_turn(provider, model, system, messages, tools, cancel, effort):
                 continue
             _note(provider, f"server stopped ({type(exc).__name__})")
             if not local_server.stopped(provider, pid):
-                raise RuntimeError(f"{name} keeps stopping in the middle of replies, so Rio stopped restarting it. "
+                raise RuntimeError(f"{name} keeps stopping in the middle of replies, so RioFlow stopped restarting it. "
                                    "Restart the PC before you try again: more graphics faults in a row can crash it.") from exc
             again = True
             cancel.wait(5)                                    # after a crash the graphics driver needs a moment
@@ -338,7 +338,7 @@ def _image_parts(m: dict) -> list[dict]:
 
 def _read_pictures(parts: list[dict]) -> dict:
     """OpenAI's format has no pictures in tool results, so they come right after them."""
-    return {"role": "user", "content": [{"type": "text", "text": "[Rio app: the picture files you just read, in order.]"}, *parts]}
+    return {"role": "user", "content": [{"type": "text", "text": "[RioFlow app: the picture files you just read, in order.]"}, *parts]}
 
 
 FILE_ARG = re.compile(r'"file_path"\s*:\s*"((?:[^"\\]|\\.)*)"')
@@ -351,7 +351,7 @@ def _openai_turn(provider, model, system, messages, tools, cancel, effort="mediu
             "stream_options": {"include_usage": True}}
     if tools:
         body["tools"] = tools
-    if provider["id"] == config.RIO_PROVIDER_ID:          # Rio: trained without thinking, sampled like training
+    if provider["id"] == config.RIO_PROVIDER_ID:          # Rio 9B: trained without thinking, sampled like training
         body.update(temperature=0.3, top_p=0.8, top_k=20, max_tokens=RIO_MAX_TOKENS[effort],
                     chat_template_kwargs={"enable_thinking": False})
     elif REASONING_MODEL.match(model.split("/")[-1]):
