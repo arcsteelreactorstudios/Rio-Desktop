@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#1b1c1e</color>
+    <style name="Rio" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:colorBackground">#1b1c1e</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

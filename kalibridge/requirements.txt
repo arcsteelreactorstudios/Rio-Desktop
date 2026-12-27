@@ -1,0 +1,4 @@
+fastmcp==4.2.10      # built on the official MCP Python SDK (mcp 2.x)
+aiodocker==0.27.0
+uvicorn==0.58.0
+websockets==17.4

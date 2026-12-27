@@ -1,0 +1,1 @@
+openclaw mcp add kalibridge --transport streamable-http --url http://127.0.0.1:8765/mcp --header "Authorization=Bearer YOUR_TOKEN" --timeout 3600

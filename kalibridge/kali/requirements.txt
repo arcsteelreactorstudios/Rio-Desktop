@@ -1,0 +1,13 @@
+# Installed into the persistent environment at /opt/python/venv.
+numpy
+sympy
+pandas
+matplotlib
+scipy
+scikit-learn
+requests
+beautifulsoup4
+lxml
+pillow
+openpyxl
+jupyter

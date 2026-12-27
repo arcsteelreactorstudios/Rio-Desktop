@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rio</title>
+<link rel="icon" href="rio.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="rioCore" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#e8fbff"/><stop offset=".45" stop-color="#7fe3ff"/><stop offset="1" stop-color="#1aa7d8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <symbol id="rio-logo" viewBox="0 0 64 64">
+    <circle cx="32" cy="32" r="29" fill="none" stroke="currentColor" stroke-width="3" opacity=".35"/>
+    <g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round">
+      <path d="M32 9 A23 23 0 0 1 51.9 20.5"/><path d="M53.9 26 A23 23 0 0 1 49.2 47.4"/>
+      <path d="M44.4 51.4 A23 23 0 0 1 19.6 51.4"/><path d="M14.8 47.4 A23 23 0 0 1 10.1 26"/>
+      <path d="M12.1 20.5 A23 23 0 0 1 32 9" opacity=".55"/>
+    </g>
+    <circle cx="32" cy="32" r="13" fill="url(#rioCore)"/>
+    <circle cx="32" cy="32" r="6.5" fill="#f4feff"/>
+  </symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M15 5.5A2.5 2.5 0 0 0 12.5 4H6.5A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 5.5 15" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M12 2.8v2.6M12 18.6v2.6M21.2 12h-2.6M5.4 12H2.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3L5.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 6.5a1.5 1.5 0 0 1 1.5-1.5h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v8.8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.4-3 8-7 9.5-4-1.5-7-5.1-7-9.5V6z" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2.5 14c2.2 0 2.2-4 4.4-4s2.2 4 4.4 4 2.2-4 4.4-4 2.2 4 4.4 4" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round"/><path d="M5 19.5h14" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" opacity=".5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></symbol>
+  <symbol id="i-pane" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M14 4.5v15" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-side" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M9.5 4.5v15" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M3.5 12h17M12 3.5c2.6 2.6 3.6 5.4 3.6 8.5s-1 5.9-3.6 8.5c-2.6-2.6-3.6-5.4-3.6-8.5s1-5.9 3.6-8.5z" stroke="currentColor" stroke-width="1.5" fill="none"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-reload" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5M19 4.5V9h-4.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-wide" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M10 19.5H4.5V14M19 5l-6 6M5 19l6-6" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.5 5L4.5 9l4 4M5 9h9a5 5 0 0 1 0 10H9" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M12 7.5V12l3 2" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.2-8.2a3.4 3.4 0 0 1 4.8 4.8l-8.1 8.1a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="5" y="5.5" width="14" height="9.5" rx="1.5" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M3 18.5h18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M6 4h9l4 4v12H6z" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"/><path d="M9 12h7M9 15.5h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-brain" viewBox="0 0 24 24"><path d="M12 5.5a3 3 0 0 0-5.6 1.2A3 3 0 0 0 4.5 11a3 3 0 0 0 1 4.5A3.2 3.2 0 0 0 12 18zM12 5.5a3 3 0 0 1 5.6 1.2A3 3 0 0 1 19.5 11a3 3 0 0 1-1 4.5A3.2 3.2 0 0 1 12 18zM12 5.5V18" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17H10l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M7.5 9.5l3 2.5-3 2.5M12.5 15h4" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3.5v4M15 3.5v4M7 7.5h10v3a5 5 0 0 1-10 0zM12 15.5v5" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M5 19l.8-3.6L16 5.2a1.6 1.6 0 0 1 2.3 0l.5.5a1.6 1.6 0 0 1 0 2.3L8.6 18.2z" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="12" cy="5.5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="18.5" r="1.7"/></g></symbol>
+  <symbol id="i-keys" viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="11" rx="2" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-tasks" viewBox="0 0 24 24"><path d="M4.5 7l1.5 1.5L9 5.5M4.5 13l1.5 1.5L9 11.5M12 7h7.5M12 13h7.5M12 18.5h7.5" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div id="skybar" class="skybar hidden" role="alert">
+  <svg class="ic"><use href="#i-wave"/></svg>
+  <span><b>Sky Wave</b> can control your PC in this chat. Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>X</kbd> anywhere to stop it.</span>
+  <button id="skyStop" class="btn danger sm">Stop Sky Wave</button>
+</div>
+
+<div id="remotebar" class="skybar hidden" role="alert">
+  <svg class="ic"><use href="#i-laptop"/></svg>
+  <span><b>Your phone</b> is controlling this PC. Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>X</kbd> anywhere to stop it.</span>
+  <button id="remoteStop" class="btn danger sm">Stop</button>
+</div>
+
+<div id="offline" class="offline hidden" role="status">Rio on the PC isn't answering. Trying again…</div>
+<div id="app" class="app">
+  <aside id="sidebar" class="sidebar">
+    <div class="brand">
+      <svg class="logo"><use href="#rio-logo"/></svg><span class="wordmark">Rio</span>
+      <button class="icon-btn" id="collapseSide" title="Hide sidebar"><svg class="ic"><use href="#i-side"/></svg></button>
+    </div>
+    <div class="mode-toggle" id="modeToggle" role="tablist" aria-label="Mode">
+      <button role="tab" data-mode="chat" title="Chat: talk with Rio"><svg class="ic sm"><use href="#i-chat"/></svg>Chat</button>
+      <button role="tab" data-mode="code" title="Code: Rio builds, runs and tests on your PC"><svg class="ic sm"><use href="#i-code"/></svg>Code</button>
+    </div>
+    <nav class="side-nav">
+      <button class="nav-item" id="newChat"><svg class="ic"><use href="#i-plus"/></svg>New chat<kbd class="key">Ctrl N</kbd></button>
+      <label class="nav-item search"><svg class="ic"><use href="#i-search"/></svg><input id="search" placeholder="Search chats" autocomplete="off"><kbd class="key">Ctrl K</kbd></label>
+      <button class="nav-item" id="openAgents"><svg class="ic"><use href="#i-tasks"/></svg>Agents<span id="agentCount" class="count"></span></button>
+      <button class="nav-item" id="openTasks"><svg class="ic"><use href="#i-clock"/></svg>Scheduled<span id="taskCount" class="count"></span></button>
+      <button class="nav-item" id="openCatalogue"><svg class="ic"><use href="#i-chip"/></svg>Models<span id="getCount" class="count"></span></button>
+    </nav>
+    <div class="side-label">Chats</div>
+    <div id="chatList" class="chat-list"></div>
+    <div class="side-foot">
+      <button class="nav-item" id="openSettings"><span id="avatar" class="avatar">?</span><span id="userName" class="grow">You</span><svg class="ic"><use href="#i-gear"/></svg></button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn hidden" id="expandSide" title="Show sidebar"><svg class="ic"><use href="#i-side"/></svg></button>
+      <div id="chatTitle" class="chat-title" spellcheck="false"></div>
+      <div class="grow"></div>
+      <button class="icon-btn hidden" id="renameBtn" title="Rename this chat"><svg class="ic sm"><use href="#i-pen"/></svg></button>
+      <button class="icon-btn hidden" id="phoneMenu" title="Options"><svg class="ic"><use href="#i-dots"/></svg></button>
+      <button class="icon-btn" id="togglePane" title="Side panel"><svg class="ic"><use href="#i-pane"/></svg></button>
+    </header>
+
+    <div class="workspace">
+      <section class="center">
+        <div id="agents" class="agents hidden" aria-label="Agents"></div>
+        <div id="home" class="home">
+          <div class="hero">
+            <svg class="hero-logo"><use href="#rio-logo"/></svg>
+            <h1 id="greeting">What's up next?</h1>
+          </div>
+          <div id="runtimeNote" class="runtime-note hidden"></div>
+          <div class="composer-slot" id="homeSlot"></div>
+          <p class="hint" id="homeHint"></p>
+        </div>
+
+        <div id="chatView" class="chat-view hidden">
+          <div class="transcript-box"><div id="transcript" class="transcript"></div><button id="jump" class="jump hidden" title="Go to the newest message"><svg class="ic sm"><use href="#i-chev"/></svg><span>Newest</span></button></div>
+          <div class="plan hidden" id="planBoard"></div>
+          <div class="next hidden" id="nextStep" role="region" aria-label="Next step"></div>
+          <div class="queue hidden" id="queue" aria-live="polite"></div>
+          <div class="composer-slot" id="chatSlot"></div>
+        </div>
+
+        <!-- the composer moves between the home and chat views -->
+        <div id="composer" class="composer">
+          <div id="serverNote" class="server-note hidden" aria-live="polite"></div>
+          <div id="voiceBar" class="voice-bar hidden" role="group" aria-label="Voice mode">
+            <i id="voiceDot" class="v-dot"></i><span id="voiceState" role="status"></span><span class="grow"></span>
+            <button class="btn sm" id="voiceMute">Mute</button><button class="btn sm" id="voiceEnd">End</button>
+          </div>
+          <div id="attachList" class="attach-list"></div>
+          <textarea id="input" rows="1" placeholder="Ask Rio anything, or give it a job…"></textarea>
+          <div class="composer-row">
+            <button class="icon-btn" id="attachBtn" title="Attach pictures or text files (you can also paste or drop them)"><svg class="ic"><use href="#i-clip"/></svg></button>
+            <input type="file" id="fileInput" multiple hidden>
+            <button class="icon-btn voice-btn" id="researchBtn" aria-pressed="false" title="Deep research: many searches, checked sources. Add a screenshot of a website and Rio finds it"><svg class="ic"><use href="#i-search"/></svg><span>Research</span></button>
+            <div class="grow"></div>
+            <button id="ctxMeter" class="ctx-meter hidden"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><circle class="fill" cx="10" cy="10" r="7.5" pathLength="100"/></svg><span></span></button>
+            <button id="composerModel" class="composer-model" title="Model and effort"></button>
+            <button class="icon-btn voice-btn" id="voiceBtn" title="Talk with Rio" aria-label="Talk with Rio"><svg class="ic"><use href="#i-mic"/></svg></button>
+            <button class="send" id="sendBtn" title="Send (Enter)"><svg class="ic"><use href="#i-send"/></svg></button>
+          </div>
+        </div>
+      </section>
+
+      <aside id="pane" class="pane hidden">
+        <div class="pane-tabs">
+          <button class="tab active" data-tab="env"><svg class="ic"><use href="#i-laptop"/></svg>Details</button>
+          <button class="tab" data-tab="browser"><svg class="ic"><use href="#i-globe"/></svg>Browser</button>
+          <button class="tab" data-tab="skywave"><svg class="ic"><use href="#i-wave"/></svg>Sky Wave</button>
+          <div class="grow"></div>
+          <button class="icon-btn" id="widePane" title="Make bigger"><svg class="ic"><use href="#i-wide"/></svg></button>
+          <button class="icon-btn" id="closePane" title="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+        </div>
+        <div class="pane-body hidden" data-body="browser">
+          <div class="b-tabs" id="bTabs" role="tablist"></div>
+          <form class="addr" id="addrForm">
+            <button type="button" class="icon-btn" data-nav="back" title="Back (Alt+Left)"><svg class="ic"><use href="#i-back"/></svg></button>
+            <button type="button" class="icon-btn" data-nav="forward" title="Forward (Alt+Right)"><svg class="ic"><use href="#i-fwd"/></svg></button>
+            <button type="button" class="icon-btn" data-nav="reload" title="Reload (Ctrl+R)"><svg class="ic"><use href="#i-reload"/></svg></button>
+            <input id="addr" placeholder="Search or enter address" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <button type="button" class="icon-btn" id="bOutside" title="Open this page in your own browser"><svg class="ic"><use href="#i-globe"/></svg></button>
+          </form>
+          <div class="screen" id="browserScreen" tabindex="0" aria-label="The web page. Rio sees the same page">
+            <img id="browserImg" alt="" draggable="false">
+            <input id="bKeys" class="b-keys" tabindex="-1" aria-label="Typing into the web page" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+            <div class="screen-empty" id="browserEmpty"><svg class="ic xl"><use href="#i-globe"/></svg><p>Rio's browser. Type an address, or ask Rio to look something up. You can click and type here too.</p></div>
+          </div>
+          <form class="b-type" id="bType"><input id="bText" placeholder="Tap a field above, then type here" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn">Type</button><button type="button" class="btn" id="bEnter">Enter</button></form>
+        </div>
+        <div class="pane-body hidden" data-body="skywave">
+          <div class="sky-head">
+            <div><b>Sky Wave</b> <span id="skyState" class="pill">Off</span></div>
+            <p class="muted">When it's on, Rio can read app windows and click, type and launch apps on this PC. Rio asks before switching it on. Stop it any time with the button or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>X</kbd>.</p>
+          </div>
+          <div class="screen desk"><img id="skyImg" alt="Your screen"></div>
+        </div>
+        <div class="pane-body scroll" data-body="env" id="details"></div>
+      </aside>
+    </div>
+  </main>
+</div>
+
+<div id="remote" class="remote hidden">
+  <div class="r-bar">
+    <button class="icon-btn" data-r="close" title="Back to Rio"><svg class="ic"><use href="#i-back"/></svg></button>
+    <span id="rState" class="grow"></span>
+    <button class="r-key" data-r="drag" title="One finger drags instead of scrolling">Drag</button>
+    <button class="r-key" data-r="turn" title="Turn the screen sideways">Rotate</button>
+    <button class="icon-btn" data-r="keys" title="Keyboard"><svg class="ic"><use href="#i-keys"/></svg></button>
+  </div>
+  <div id="rView" class="r-view"><div id="rStage"><img id="rImg" alt="This PC's screen" draggable="false"><i id="rPointer"></i></div></div>
+  <div id="rKeys" class="r-keys hidden">
+    <form id="rType"><input id="rText" placeholder="Type here, then Send" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn primary">Send</button></form>
+    <div class="r-row" id="rRow"></div>
+  </div>
+</div>
+<div id="menu" class="menu hidden"></div>
+<div id="modal" class="modal hidden"><div class="modal-card" id="modalCard"></div></div>
+<div id="toast" class="toast hidden"></div>
+<script src="js/core.js"></script>
+<script src="js/markdown.js"></script>
+<script src="js/sidebar.js"></script>
+<script src="js/models.js"></script>
+<script src="js/catalogue.js"></script>
+<script src="js/composer.js"></script>
+<script src="js/artifacts.js"></script>
+<script src="js/transcript.js"></script>
+<script src="js/rewind.js"></script>
+<script src="js/ask.js"></script>
+<script src="js/chat.js"></script>
+<script src="js/voice.js"></script>
+<script src="js/panes.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/people.js"></script>
+<script src="js/tasks.js"></script>
+<script src="js/agents.js"></script>
+<script src="js/owntools.js"></script>
+<script src="js/meet.js"></script>
+<script src="js/kalibridge.js"></script>
+<script src="js/phone.js"></script>
+<script src="js/devices.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

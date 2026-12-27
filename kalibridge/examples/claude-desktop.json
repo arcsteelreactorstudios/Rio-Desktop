@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "kalibridge": {
+      "command": "docker",
+      "args": ["exec", "-i", "kalibridge-server", "python", "-m", "app.main", "stdio"]
+    }
+  }
+}

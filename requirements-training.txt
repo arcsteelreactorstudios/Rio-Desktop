@@ -1,0 +1,10 @@
+# only to train or measure the model, and for the older app.py / chat.py; not needed for the app
+gradio==6.34.0
+huggingface_hub==2.8.0
+lm_eval==0.4.8
+modal==1.7.1
+pandas==3.1.2
+peft==0.22.0
+torch==2.14.1
+transformers==5.27.1
+requests==2.34.2

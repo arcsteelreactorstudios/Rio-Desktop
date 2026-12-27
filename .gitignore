@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# keys, passwords and settings of one computer: never publish these
+*.keystore
+*.jks
+*.pass
+*.pem
+*.key
+.env
+*.env
+!.env.example
+keystore.txt
+rio_mcp.json
+memory.json
+
+# built things (installers belong on the Releases page)
+packaging/build/
+packaging/dist/
+packaging/Output/
+packaging/android/build/
+*.log
+
+# models, training data and results
+models/
+checkpoints/
+workspace/
+tools/llama*/
+*.gguf
+*.safetensors
+*.jsonl
+*.tgz
+data/raw/
+data/cc/
+data/colab/res/
+data/search_cache.json
+eval/*.json

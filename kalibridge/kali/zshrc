@@ -1,0 +1,3 @@
+# Entry point for zsh sessions (ZDOTDIR points here); hands ZDOTDIR back to the user.
+ZDOTDIR=$HOME
+. /opt/kalibridge/shell.sh

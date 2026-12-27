@@ -1,0 +1,54 @@
+"""Run all of Rio's tests: .venv\\Scripts\\python.exe tests\\run.py [name ...]
+
+Each test gets its own empty Rio home in a temporary folder and made-up data. None of them touches your chats, your
+settings, your model server or the graphics card. They run next to each other and take about a minute.
+"""
+import concurrent.futures as cf
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HERE = Path(__file__).parent
+TOP = Path(tempfile.mkdtemp(prefix="rio-tests-"))
+TESTS = {                                      # name: arguments ({h}: its Rio home, {o}: a folder for pictures)
+    "accounts": ["{h}", "{o}"], "first_run": ["{h}"], "models": ["{h}"], "compacting": ["{h}"], "questions": ["{h}"],
+    "long_jobs": ["{h}"], "lost_line": ["{h}"], "two_chats": ["{h}"], "documents_read": ["{h}"], "planned": ["{h}"],
+    "by_itself": ["{h}"], "other_apps": ["{h}"], "attack": ["{h}", "{o}"], "agents pc": ["{h}", "pc", "{o}"], "agents phone": ["{h}", "phone", "{o}"], "voice pc": ["{h}", "pc", "{o}"], "voice phone": ["{h}", "phone", "{o}"], "scrolling pc": ["{h}", "pc", "{o}"], "scrolling phone": ["{h}", "phone", "{o}"], "new_screens": ["{h}", "{o}"],
+    "catalogue": ["{h}", "{o}"], "growing": ["{h}"], "people": ["{h}", "{o}"], "kali_on": ["{h}"], "rewind": ["{h}", "{o}"],
+    "browser_pane pc": ["{h}", "pc", "{o}"], "browser_pane phone": ["{h}", "phone", "{o}"],
+    "screens pc": ["{h}", "pc", "{o}"], "screens phone": ["{h}", "phone", "{o}"],
+}
+
+
+def run(name: str) -> tuple[str, bool, float, str]:
+    home, out = TOP / name.replace(" ", "-"), TOP / (name.replace(" ", "-") + "-out")
+    home.mkdir()
+    out.mkdir()
+    args = [a.format(h=home.as_posix(), o=out.as_posix()) for a in TESTS[name]]
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONPATH": str(HERE.parent)}
+    env.pop("RIO_HOME", None)
+    at = time.time()
+    try:
+        r = subprocess.run([sys.executable, "-u", str(HERE / (name.split()[0] + ".py")), *args], cwd=HERE.parent, env=env,
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240)
+        text, good = r.stdout + r.stderr, r.returncode == 0 and "FAIL" not in r.stdout
+    except subprocess.TimeoutExpired as exc:
+        text, good = f"took too long\n{exc.stdout}", False
+    return name, good, time.time() - at, text
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="replace")
+    wanted = [n for n in TESTS if not sys.argv[1:] or n.split()[0] in sys.argv[1:]]
+    failed = 0
+    with cf.ThreadPoolExecutor(4) as pool:
+        for name, good, took, text in pool.map(run, wanted):
+            failed += not good
+            print(f"{'ok  ' if good else 'FAIL'} {name} ({took:.0f} s)", flush=True)
+            if not good:
+                print("     " + "\n     ".join(text.splitlines()[-25:]), flush=True)
+    print(f"{failed} of {len(wanted)} failed. Pictures and data: {TOP}" if failed else f"All {len(wanted)} passed. Pictures: {TOP}")
+    sys.exit(bool(failed))

@@ -1,0 +1,18 @@
+# Things made by others
+
+Rio's own code is under the [MIT licence](LICENSE). It builds on the work below, which keeps its own licences.
+
+**In this repository**
+- xterm.js (MIT), in `kalibridge/app/dashboard/static/vendor`, with its licence text beside it.
+- `data/rio_template_qwen35.jinja` and `data/qwen4_template.jinja` are Qwen's chat templates. The first one is changed.
+
+**Shipped in the installer or downloaded by the app**
+- [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT): runs the models.
+- Rio-9B is a fine-tuned Qwen3.5-9B. See its [model page](https://huggingface.co/howlow3/Rio-9B-GGUF).
+- Voice mode: [Supertonic 3](https://huggingface.co/supertone-oss-archive/supertonic-3) speaks and NVIDIA's Parakeet TDT 0.6B v2 listens,
+  through sherpa-onnx and ONNX Runtime. Look at the model pages for their terms.
+- Models from the catalogue have their own licences, shown on their pages.
+- KaliBridge downloads Kali Linux and its tools, each under its own licence.
+- The Python packages in `requirements.txt`, under MIT, BSD, Apache 2.0 and similar licences.
+
+If you publish an installer, include the licence texts of what is inside it.

@@ -1,0 +1,73 @@
+# Settings come from .env; install.ps1 creates it from .env.example.
+name: ${KALIBRIDGE_NAME:-kalibridge}
+
+services:
+  kali:
+    build:
+      context: ./kali
+      args:
+        KALI_METAPACKAGE: ${KALI_METAPACKAGE-kali-linux-headless}
+    image: ${KALI_IMAGE:-kalibridge-kali:latest}
+    container_name: ${KALIBRIDGE_NAME:-kalibridge}-kali
+    hostname: kali
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 15s
+    shm_size: 1gb
+    mem_limit: ${KALI_MEMORY:-0}
+    cpus: ${KALI_CPUS:-0}
+    # What a normal Kali machine can do on its network: raw sockets, VPNs, routing, debugging.
+    # Deliberately not `privileged`, which would hand over the Docker host as well.
+    cap_add: [NET_ADMIN, NET_RAW, SYS_PTRACE]
+    devices: [/dev/net/tun]
+    networks: [kali]
+    volumes:
+      - ${KALIBRIDGE_WORKSPACE:-./workspace}:/workspace
+      - root-home:/root
+      - python:/opt/python
+    logging: &logging
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+
+  server:
+    build: {context: ., target: server}
+    image: kalibridge-server:latest
+    container_name: ${KALIBRIDGE_NAME:-kalibridge}-server
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 20s
+    environment:
+      KALIBRIDGE_TOKEN: ${KALIBRIDGE_TOKEN:?Run install.ps1 first, it generates a token in .env}
+      KALIBRIDGE_CONTAINER: ${KALIBRIDGE_NAME:-kalibridge}-kali
+      KALIBRIDGE_DEFAULT_TIMEOUT: ${KALIBRIDGE_DEFAULT_TIMEOUT:-50}
+      KALIBRIDGE_MAX_OUTPUT_CHARS: ${KALIBRIDGE_MAX_OUTPUT_CHARS:-30000}
+      KALIBRIDGE_LOG_LEVEL: ${KALIBRIDGE_LOG_LEVEL:-INFO}
+    # Its own network: the server reaches Kali through the Docker socket, never over the wire.
+    networks: [server]
+    ports:
+      - "${KALIBRIDGE_BIND:-127.0.0.1}:${KALIBRIDGE_PORT:-8765}:8765"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${KALIBRIDGE_DATA:-./data}:/data
+      - ${KALIBRIDGE_LOGS:-./logs}:/logs
+    depends_on:
+      kali: {condition: service_healthy}
+    logging: *logging
+
+  # Started by test.ps1 against a throwaway stack.
+  tests:
+    profiles: [tests]
+    build: {context: ., target: tests}
+    image: kalibridge-tests:latest
+    environment:
+      KALIBRIDGE_TOKEN: ${KALIBRIDGE_TOKEN}
+      KALIBRIDGE_URL: http://server:8765/mcp
+    networks: [server]
+
+networks:
+  kali:
+  server:
+
+volumes:
+  root-home:
+  python:

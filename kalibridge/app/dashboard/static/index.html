@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KaliBridge Pro</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/vendor/xterm.css">
+  <link rel="stylesheet" href="/static/dashboard.css">
+</head>
+<body>
+  <form id="login" hidden>
+    <h1>KaliBridge Pro</h1>
+    <label for="token">Access token</label>
+    <input id="token" type="password" autocomplete="current-password" required>
+    <p class="hint">It is the KALIBRIDGE_TOKEN line in the <code>.env</code> file.
+      <code>.\start.ps1 -Open</code> signs you in without typing it.</p>
+    <button class="primary">Sign in</button>
+    <p id="login-error" role="alert"></p>
+  </form>
+
+  <div id="app" hidden>
+    <header>
+      <h1>KaliBridge Pro</h1>
+      <span class="pill" id="server-pill">MCP server</span>
+      <span class="pill" id="kali-pill">Kali</span>
+      <span class="spacer"></span>
+      <button data-container="start">Start</button>
+      <button data-container="restart">Restart</button>
+      <button data-container="stop">Stop</button>
+    </header>
+    <p id="message" role="status" hidden></p>
+
+    <section class="meters" aria-label="Resource usage">
+      <div class="meter"><span>CPU</span><b id="cpu">–</b><progress id="cpu-bar" max="100" value="0" aria-label="CPU"></progress></div>
+      <div class="meter"><span>Memory</span><b id="memory">–</b><progress id="memory-bar" max="100" value="0" aria-label="Memory"></progress></div>
+      <div class="meter"><span>Disk</span><b id="disk">–</b><progress id="disk-bar" max="100" value="0" aria-label="Disk"></progress></div>
+      <div class="meter"><span>Network in / out</span><b id="network">–</b></div>
+    </section>
+
+    <main>
+      <section class="terminal-panel">
+        <div class="bar">
+          <h2>Terminal</h2>
+          <span id="terminal-title" class="dim">Pick a session, or open a new one.</span>
+          <span class="spacer"></span>
+          <button id="new-session" class="primary">New session</button>
+        </div>
+        <div class="terminal-body">
+          <ul id="sessions" aria-label="Terminal sessions"></ul>
+          <div id="terminal"></div>
+        </div>
+      </section>
+
+      <section>
+        <nav class="tabs" role="tablist">
+          <button role="tab" data-tab="calls" aria-selected="true">Recent MCP calls</button>
+          <button role="tab" data-tab="history" aria-selected="false">Execution history</button>
+          <button role="tab" data-tab="processes" aria-selected="false">Processes</button>
+          <button role="tab" data-tab="logs" aria-selected="false">Container logs</button>
+        </nav>
+        <div class="tab" id="calls"><table><thead><tr><th>Time</th><th>Tool</th><th>Arguments</th><th>Client</th><th>Result</th><th class="n">Took</th></tr></thead><tbody></tbody></table></div>
+        <div class="tab" id="history" hidden><table><thead><tr><th>Time</th><th>Command or code</th><th>Session</th><th>Exit</th><th class="n">Took</th></tr></thead><tbody></tbody></table></div>
+        <div class="tab" id="processes" hidden><table><thead><tr><th class="n">PID</th><th>User</th><th>Status</th><th class="n">CPU</th><th class="n">Memory</th><th>Command</th></tr></thead><tbody></tbody></table></div>
+        <div class="tab" id="logs" hidden><pre></pre></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/vendor/xterm.js"></script>
+  <script src="/static/vendor/addon-fit.js"></script>
+  <script src="/static/dashboard.js"></script>
+</body>
+</html>
