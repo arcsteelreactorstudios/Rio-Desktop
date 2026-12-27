@@ -10,7 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 START = """RioFlow, by Arcsteel Reactor Studios. RioFlow's own code is under the MIT licence.
-Source: https://github.com/arcsteelreactorstudios/rio-desktop
+Source: https://github.com/arcsteelreactorstudios/RioFlow
 
 This installer also contains the work of others, under the licences below. Voice mode uses sherpa-onnx, which contains eSpeak NG
 (GNU General Public License, version 3 or later). Because of that part, the installed program as a whole is passed on under the terms of
