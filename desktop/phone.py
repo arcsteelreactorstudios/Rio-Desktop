@@ -71,6 +71,12 @@ def _fingerprint() -> str:
     return hashlib.sha256(der).hexdigest()
 
 
+def safety_code() -> str:
+    """The start of the fingerprint, to compare by eye in Rio Companion on another computer."""
+    f = _fingerprint()
+    return " ".join(f[i:i + 4] for i in range(0, 20, 4))
+
+
 # ------------------------------------------------------------------ serving
 def serve() -> bool:
     """Listen for the phone. False if another Rio on this PC already does."""

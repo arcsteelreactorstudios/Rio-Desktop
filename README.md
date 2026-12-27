@@ -17,8 +17,28 @@ can be used from your phone. It comes with its own model, and works with other l
 - **Browser and desktop control.** A browser pane that you and Rio share, and Sky Wave, which lets Rio use the PC's screen after you allow it.
 - **Tools.** MCP servers, email, skills, scheduled tasks and tools that Rio makes for itself.
 - **Memory and voice.** It remembers things between chats, and can talk with you using voices that run on the PC.
-- **Phone and laptop.** An Android app and a web page show the same chats. Other people can have their own account on your PC.
+- **Phone and laptop.** An Android app, Rio Companion for Windows laptops and a web page show the same chats. Other people can have their own account on your PC.
 - **KaliBridge** (optional). A Kali Linux computer in Docker for Rio. Only use it on systems you own or are allowed to test.
+
+## Install it
+
+Get the files from the [Releases page](../../releases/latest):
+
+| File | For |
+|---|---|
+| `RioSetup-….exe` | the PC that runs Rio (64-bit Windows 10 or 11). Rio downloads its model, about 6 GB, the first time |
+| `RioCompanionSetup-….exe` | a Windows laptop that should use the Rio on that PC |
+| `Rio-….apk` | an Android phone (Android 11 or newer) |
+
+Windows may warn that the publisher is unknown, because the installers aren't signed.
+
+**Laptop:** on the PC, open Rio's settings, then Advanced, and press "Connect a computer". Type the address it shows in Rio Companion,
+compare the safety code, and sign in with the other code.
+
+**Phone:** the first time, plug the phone into the PC with USB debugging on and connect it in Rio's settings. That installs the app and
+links it to your PC. The APK alone can't do the linking.
+
+Away from home, both need [Tailscale](https://tailscale.com) on the PC and on the device.
 
 ## Run it from source
 
@@ -51,6 +71,7 @@ The tests use made-up data in a temporary folder. They don't touch your chats, a
    that phones accept as yours. Git ignores it.
 3. Build the program: `.venv\Scripts\pyinstaller packaging\rio.spec --noconfirm --distpath packaging\dist --workpath packaging\build`
 4. Build the installer with [Inno Setup 6](https://jrsoftware.org/isinfo.php): `ISCC.exe packaging\rio.iss`
+5. Rio Companion: `.venv\Scripts\python packaging\companion\build.py`, then `ISCC.exe packaging\companion\companion.iss`
 
 ## Safety
 
@@ -66,7 +87,7 @@ The tests use made-up data in a temporary folder. They don't touch your chats, a
 | `desktop` | the app: the local server, the tools and the page (`desktop/web`) |
 | `agent` | the basic tools, shared with the training scripts |
 | `kalibridge` | the optional Kali Linux add-on |
-| `packaging` | the installer and the Android app |
+| `packaging` | the installer, the Android app and Rio Companion |
 | `tests` | the tests |
 | `data`, `eval`, `tools`, `train.py` | how the Rio-9B model was trained and measured: see [docs/MODEL.md](docs/MODEL.md) |
 

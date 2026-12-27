@@ -28,10 +28,11 @@ async function deviceModal() {                               // on the PC
   let r; try { r = await api("/devices/code", { method: "POST" }); } catch (e) { return toast(e.message, true); }
   const at = ip => { const url = `https://${ip}:${r.port}`; return el("div", { class: "mem" }, el("code", { class: "grow" }, url), el("button", { class: "btn sm", onclick: async () => { await copyText(url); toast("Copied"); } }, "Copy")); };
   const box = el("div", { class: "m-content" },
-    el("p", { style: "margin-top:0" }, "1. Open this address in the browser of the other computer:"),
+    el("p", { style: "margin-top:0" }, "1. Open this address in Rio Companion, or in the browser of the other computer:"),
     r.home ? [el("div", { class: "muted small" }, "On the same Wi-Fi or network"), at(r.home)] : null,
     r.away ? [el("div", { class: "muted small", style: "margin-top:8px" }, "Anywhere, when Tailscale is on there too"), at(r.away)] : el("p", { class: "muted small" }, "For other places, install Tailscale (free, tailscale.com/download) on both computers and sign in to the same account."),
-    el("p", {}, "2. The browser warns that the connection isn't private, because this PC made its own certificate. Choose Advanced, then Continue. Do this at home or through Tailscale, not on a public Wi-Fi."),
+    el("p", {}, "2. Rio Companion shows a safety code. It must be the same as this one:"), el("div", { class: "pair-check" }, r.check),
+    el("p", { class: "muted small" }, "A browser instead warns that the connection isn't private, because this PC made its own certificate. Choose Advanced, then Continue. Do this at home or through Tailscale, not on a public Wi-Fi."),
     el("p", {}, "3. Type this code there:"), el("div", { class: "pair-code" }, r.code), el("p", { class: "muted small" }, `It works once, for ${r.minutes} minutes.`));
   modal([el("div", { class: "m-head" }, "Connect a computer", el("span", { class: "grow" }), el("button", { class: "icon-btn", onclick: () => openSettings("advanced") }, icon("i-close"))), box], true);
   const before = new Set(S.state.devices.map(d => d.id));

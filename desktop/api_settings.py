@@ -133,7 +133,7 @@ def device_code(request: Request):
         raise ValueError("Make the code in Rio on the PC itself.")
     if not phone.serve():
         raise RuntimeError("Another Rio on this PC is already serving other devices.")
-    return {"code": devices.offer(), "minutes": devices.VALID // 60, "port": phone.PHONE_PORT, **phone.addresses()}
+    return {"code": devices.offer(), "minutes": devices.VALID // 60, "port": phone.PHONE_PORT, "check": phone.safety_code(), **phone.addresses()}
 
 
 @routes.delete("/api/devices/{did}")

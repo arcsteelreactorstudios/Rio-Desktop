@@ -246,7 +246,7 @@ function sAdvanced(c) {
         S.state.phone ? phoneButton("Disconnect", "disconnect", "The phone can no longer use Rio") : null),
       el("div", { style: "margin-top:12px" }, field("Remote control", el("label", { class: "check" }, remoteBox(), "Let the phone and your other computers show this PC's screen and use its mouse and keyboard"), "You start it from the phone or the other computer. Ctrl+Alt+X on this PC stops it.")),
       el("h3", { style: "margin:22px 0 8px;font-size:14px" }, "Rio on another computer"),
-      el("p", { class: "muted", style: "margin:0 0 10px;font-size:13px" }, "Open Rio in the web browser of a laptop, a Mac or any other device. Nothing to install. It can do everything the phone can."),
+      el("p", { class: "muted", style: "margin:0 0 10px;font-size:13px" }, "Use Rio Companion on a Windows laptop, or open Rio in the web browser of a Mac or any other device. It can do everything the phone can."),
       ...S.state.devices.filter(d => !d.person).map(d => el("div", { class: "mem" }, el("span", { class: "grow" }, d.name, el("span", { class: "muted" }, ` since ${new Date(d.added * 1000).toLocaleDateString()}`)),
         el("button", { class: "btn sm", onclick: async () => {
           if (!await ask({ title: `Remove “${d.name}”?`, text: "It can no longer use Rio, until you give it a new code.", ok: "Remove", danger: true })) return;

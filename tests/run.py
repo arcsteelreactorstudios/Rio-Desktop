@@ -17,7 +17,7 @@ TESTS = {                                      # name: arguments ({h}: its Rio h
     "accounts": ["{h}", "{o}"], "first_run": ["{h}"], "models": ["{h}"], "compacting": ["{h}"], "questions": ["{h}"],
     "long_jobs": ["{h}"], "lost_line": ["{h}"], "two_chats": ["{h}"], "documents_read": ["{h}"], "planned": ["{h}"],
     "by_itself": ["{h}"], "other_apps": ["{h}"], "attack": ["{h}", "{o}"], "agents pc": ["{h}", "pc", "{o}"], "agents phone": ["{h}", "phone", "{o}"], "voice pc": ["{h}", "pc", "{o}"], "voice phone": ["{h}", "phone", "{o}"], "scrolling pc": ["{h}", "pc", "{o}"], "scrolling phone": ["{h}", "phone", "{o}"], "new_screens": ["{h}", "{o}"],
-    "catalogue": ["{h}", "{o}"], "growing": ["{h}"], "people": ["{h}", "{o}"], "kali_on": ["{h}"], "rewind": ["{h}", "{o}"],
+    "catalogue": ["{h}", "{o}"], "growing": ["{h}"], "people": ["{h}", "{o}"], "kali_on": ["{h}"], "rewind": ["{h}", "{o}"], "companion": ["{h}", "{o}"],
     "browser_pane pc": ["{h}", "pc", "{o}"], "browser_pane phone": ["{h}", "phone", "{o}"],
     "screens pc": ["{h}", "pc", "{o}"], "screens phone": ["{h}", "phone", "{o}"],
 }

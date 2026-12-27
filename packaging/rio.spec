@@ -1,10 +1,13 @@
 # PyInstaller spec for Rio Desktop: a one-folder build in dist/Rio.
 #   .venv\Scripts\pyinstaller packaging\rio.spec --noconfirm --distpath packaging\dist --workpath packaging\build
+import sys
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules
 
 ROOT = Path(SPECPATH).parent
+sys.path.insert(0, SPECPATH)
+import licences  # noqa: E402
 LLAMA = ROOT / "tools" / "llama-b13544"          # the Vulkan build: any GPU, and the CPU
 
 datas = [
@@ -32,6 +35,9 @@ a = Analysis(
               "IPython", "jupyter", "notebook", "tkinter", "unsloth", "peft", "trl", "accelerate"],
     noarchive=False,
 )
+texts = ROOT / "packaging" / "build" / "LICENSES.txt"
+texts.write_text(licences.text([x[0] for x in [*a.pure, *a.binaries, *a.datas]]), encoding="utf-8")
+a.datas += [("LICENSES.txt", str(texts), "DATA")]
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz, a.scripts, [],
