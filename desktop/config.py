@@ -17,7 +17,7 @@ from pathlib import Path
 import keyring
 
 PROJECT = Path(__file__).resolve().parent.parent
-VERSION = "1.0.35"                 # also in packaging/rio.iss
+VERSION = "1.0.36"                 # also in packaging/rio.iss
 FROZEN = getattr(sys, "frozen", False)
 # files shipped with the app (web UI, chat template): next to the code, or in PyInstaller's bundle folder
 BUNDLE = Path(getattr(sys, "_MEIPASS", PROJECT))

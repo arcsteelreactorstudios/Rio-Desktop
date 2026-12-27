@@ -240,7 +240,7 @@ class MCPHub:
 
     def schemas(self) -> list[dict]:
         with self.lock:
-            servers = list(self.servers.items())
+            servers = sorted(self.servers.items())       # always the same order: local models read the whole chat again otherwise
         return [{"type": "function", "function": {
             "name": f"{name}__{t['name']}"[:64], "description": (t.get("description") or "")[:1024],
             "parameters": t.get("inputSchema") or {"type": "object", "properties": {}}}}

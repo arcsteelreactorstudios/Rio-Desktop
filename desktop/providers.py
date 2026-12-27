@@ -12,6 +12,7 @@ provider read it:
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import re
 import threading
@@ -264,6 +265,44 @@ def _note(provider: dict, what: str):
         pass
 
 
+_sent: dict[tuple, dict] = {}                                 # the last request of the latest chats, as fingerprints
+_requests: dict[str, int] = {}                                # how many each server got
+
+
+def _remember(provider: dict, body: dict) -> tuple[dict, dict | None]:
+    """This request and the one before it in the same chat. Fingerprints only, never the text."""
+    def mark(x) -> str:
+        return hashlib.sha256(json.dumps(x, sort_keys=True).encode()).hexdigest()
+    first, *rest = body["messages"]
+    now = {"tools": {t["function"]["name"]: mark(t) for t in body.get("tools") or []}, "rules": mark(first),
+           "settings": mark(body.get("chat_template_kwargs")), "messages": [mark(m) for m in rest], "read": 0}
+    key = (provider["id"], body["model"], *now["messages"][:1])
+    _requests[provider["id"]] = now["number"] = _requests.get(provider["id"], 0) + 1
+    before = _sent.pop(key, None)
+    _sent[key] = now
+    for old in list(_sent)[:-20]:
+        _sent.pop(old, None)
+    return now, before
+
+
+def _why_again(now: dict, before: dict) -> str:
+    """What made the server read a chat from the start again: the first thing that differs, in the order it reads them."""
+    if now["tools"] != before["tools"]:
+        names = {n for n in now["tools"].keys() | before["tools"].keys() if now["tools"].get(n) != before["tools"].get(n)}
+        return f"the tools changed ({', '.join(sorted({n.split('__')[0] for n in names})[:8])})"
+    if list(now["tools"]) != list(before["tools"]):
+        return "the tools came in another order"
+    if now["settings"] != before["settings"]:
+        return "the effort changed"
+    if now["rules"] != before["rules"]:
+        return "the instructions changed"
+    old = before["messages"]
+    at = next((i for i, m in enumerate(old) if now["messages"][i:i + 1] != [m]), None)
+    if at is not None:
+        return f"message {at + 1} of {len(old)} changed"
+    return f"nothing changed, the server had let go of it; {now['number'] - before['number'] - 1} other requests in between"
+
+
 def _lost(provider: dict, exc: Exception) -> str:
     if isinstance(exc, requests.Timeout):
         return f"{provider['label']} didn't answer in time. Press Try again."
@@ -407,6 +446,8 @@ def _openai_stream(provider, base, headers, body, system, messages, thinking, pi
     if r.status_code >= 400:
         raise _refused(provider, r.status_code, f"{provider['label']} returned {r.status_code}: {r.text[:600]}")
     content, thinking, calls, finish, used, shown = "", "", {}, None, 0, -1
+    now, before = _remember(provider, body) if body.get("return_progress") else ({}, None)
+    doing = ""
     try:
         for line in r.iter_lines():
             if cancel.is_set():
@@ -420,11 +461,19 @@ def _openai_stream(provider, base, headers, body, system, messages, thinking, pi
                 raise _refused(provider, code if isinstance(code, int) else 500, str(error)[:600])
             reading = chunk.get("prompt_progress") or {}
             new = (reading.get("total") or 0) - (reading.get("cache") or 0)     # what it hasn't read before
+            if reading and now:
+                now["read"] = reading.get("total") or 0
             if new > LONG_READ:
+                if not doing:
+                    known, kept = before["read"] if before else 0, reading.get("cache") or 0
+                    again = known > LONG_READ and kept < known / 2
+                    doing = "reading the whole chat again" if again else "reading what's new" if known and kept else "reading the chat"
+                    if again:
+                        _note(provider, f"read the whole chat again ({new} tokens, {kept} kept): {_why_again(now, before)}")
                 percent = max(0, 100 * (reading["processed"] - (reading.get("cache") or 0)) // new)
                 if percent != shown:
                     shown = percent
-                    yield {"server": f"{provider['label']} is reading the chat… {percent}%", "again": False}
+                    yield {"server": f"{provider['label']} is {doing}… {percent}%", "again": False}
             u = chunk.get("usage") or {}                   # usually in a last chunk of its own
             used = (u.get("prompt_tokens") or 0) + (u.get("completion_tokens") or 0) or used
             if not chunk.get("choices"):
