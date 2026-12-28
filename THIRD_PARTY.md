@@ -11,6 +11,10 @@ RioFlow's own code is under the [MIT licence](LICENSE). It builds on the work be
 - Rio-9B, which no longer comes with the app, is a fine-tuned Qwen3.5-9B. See its [model page](https://huggingface.co/howlow3/Rio-9B-GGUF).
 - Voice mode: [Supertonic 3](https://huggingface.co/supertone-oss-archive/supertonic-3) speaks and NVIDIA's Parakeet TDT 0.6B v2 listens,
   through sherpa-onnx and ONNX Runtime. Look at the model pages for their terms.
+- Automations taught with a video: OpenAI's [Whisper large-v3](https://huggingface.co/openai/whisper-large-v3), in the
+  [sherpa-onnx version](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-large-v3), downloaded only when it is needed.
+- 3D diagrams: [three.js](https://github.com/mrdoob/three.js) (MIT), loaded from jsDelivr when one is shown.
+- Pictures are made by [Pollinations](https://pollinations.ai) with the user's own key.
 - sherpa-onnx contains [eSpeak NG](https://github.com/espeak-ng/espeak-ng), which is under the GPL, version 3 or later. So the installed program
   as a whole is passed on under the GPL's terms, while RioFlow's own code stays MIT.
 - Models from the catalogue have their own licences, shown on their pages.

@@ -77,5 +77,5 @@ class Watcher:
             if run.alone == "helper":
                 continue                       # its chat gets the report
             if (away or run.alone or chats.owner(cid)) and not run.cancel.is_set() and not tasks.waking(cid) and not engine.helpers(cid):      # else it goes on by itself later
-                push("done", "Scheduled task finished" if run.alone == "task" else "RioFlow has finished", _title(cid), cid)
+                push("done", {"task": "Scheduled task finished", "automation": "Automation finished"}.get(run.alone, "RioFlow has finished"), _title(cid), cid)
         self.working = runs

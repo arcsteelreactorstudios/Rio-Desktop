@@ -8,7 +8,7 @@ function userBubble(text, images, ts) {
 }
 function peerBubble(from, text) {                             // a message RioFlow sent from another chat, or the app itself
   if (from.kind) {
-    const head = { task: ["i-clock", `Scheduled task “${from.title}”`], wake: ["i-clock", "RioFlow woke itself up"], helper: ["rio-logo", `Helper: ${from.title}`], helper_done: ["rio-logo", `Report from the helper “${from.title}”`], command: ["i-term", `${/^Ended/.test(text) ? "Command ended" : "News from a command"}: ${from.title}`] }[from.kind];
+    const head = { automation: ["i-reload", `Automation “${from.title}”`], task: ["i-clock", `Scheduled task “${from.title}”`], wake: ["i-clock", "RioFlow woke itself up"], helper: ["rio-logo", `Helper: ${from.title}`], helper_done: ["rio-logo", `Report from the helper “${from.title}”`], command: ["i-term", `${/^Ended/.test(text) ? "Command ended" : "News from a command"}: ${from.title}`] }[from.kind];
     $("#transcript").append(el("div", { class: "msg-peer" }, el("div", { class: "peer-head" }, icon(head[0], "ic sm"), head[1]), from.kind === "helper_done" ? el("details", {}, el("summary", {}, "Show the report"), el("div", { class: "md", html: md(text) })) : el("div", { class: "peer-text" }, text)));
     return;
   }
@@ -34,7 +34,8 @@ const TOOL_LABEL = {
   BashOutput: "Shell output", KillShell: "Stop shell", run_python: "Python", web_search: "Web search", deep_search: "Research", find_website: "Find the website", look_at_page: "Look at a page", WebFetch: "Fetch",
   TodoWrite: "Plan", Agent: "Sub-agent", mcp_add_server: "Add MCP server", turn_on_kalibridge: "Turn on KaliBridge", mcp_remove_server: "Remove MCP server",
   mcp_list_servers: "MCP servers", mcp_server_tools: "Look up tools", mcp_use_tool: "Use a tool", Skill: "Read a skill", save_skill: "Save a skill", save_tool: "Make a tool", own_tool: "Own tool",
-  schedule_task: "Schedule task", list_tasks: "Scheduled tasks", delete_task: "Delete task", wake_me: "Wake up later", stop_agent: "Stop a helper", show_artifact: "Show", notify_user: "Message you",
+  save_automation: "Save an automation", list_automations: "Automations", run_automation: "Run an automation", automation_learned: "Learn for next time",
+  schedule_task: "Schedule task", list_tasks: "Scheduled tasks", delete_task: "Delete task", wake_me: "Wake up later", stop_agent: "Stop a helper", show_artifact: "Show", show_3d: "Show in 3D", make_picture: "Make a picture", ask_model: "Ask another model", check_pc: "Check the PC", smart_device: "Smart home", notify_user: "Message you",
   email_search: "Search email", email_read: "Read email", email_send: "Send email", browser_navigate: "Browse", browser_snapshot: "Look at page", browser_click: "Click",
   browser_type: "Type", browser_press_key: "Press key", browser_scroll: "Scroll", browser_read_text: "Read page",
   request_sky_wave: "Sky Wave", request_code_mode: "Switch to Code mode", desktop_snapshot: "Look at window", desktop_click: "Click", desktop_type: "Type",
@@ -94,8 +95,13 @@ function category(n) {
   if (n === "save_skill") return "newskill";
   if (n === "save_tool") return "newtool";
   if (n === "own_tool") return "owntool";
+  if (n === "automation_learned") return "learned";
+  if (n.includes("_automation")) return "autos";
   if (n === "wake_me") return "wake";
-  if (n === "show_artifact") return "show";
+  if (["show_artifact", "show_3d", "make_picture"].includes(n)) return "show";
+  if (n === "ask_model") return "expert";
+  if (n === "check_pc") return "pc";
+  if (n === "smart_device") return "home";
   if (n === "stop_agent") return "unagent";
   if (n === "notify_user") return "ping";
   if (n.endsWith("_task") || n === "list_tasks") return n === "schedule_task" ? "planned" : "tasks";
@@ -135,6 +141,11 @@ function pastSummary(calls) {
       case "mailed": return `sent ${plural(n, "an email", "emails")}`;
       case "skill": return "read a skill";
       case "newskill": return "saved a skill";
+      case "expert": return "asked another model";
+      case "pc": return "checked the PC";
+      case "home": return `used ${[...new Set(cs.map(c => c.args.device))].join(" and ")}`;
+      case "learned": return "kept something for next time";
+      case "autos": return "looked after your automations";
       case "wake": return "set a time to go on";
       case "newtool": return `made ${plural(n, "a tool", "tools")}`;
       case "owntool": return `used ${[...new Set(cs.map(c => c.args.tool))].join(" and ")}`;
@@ -232,7 +243,7 @@ function toolResult(id, result, isError) {
   pre.classList.remove("hidden");
   setState(c, isError ? "err" : "ok");
   if (c.name === "AskUserQuestion" && !isError) answersBlock(c, result);
-  if (c.name === "show_artifact" && !isError) try { c.g.parentElement.append(artifactCard(JSON.parse(result))); } catch { /* an unreadable result stays in the steps */ }
+  if (["show_artifact", "show_3d", "make_picture"].includes(c.name) && !isError) try { c.g.parentElement.append(artifactCard(JSON.parse(result))); } catch { /* an unreadable result stays in the steps */ }
 }
 
 // the model's thinking: open while it streams, then folded into the steps it belongs to
@@ -295,7 +306,7 @@ function approvalTitle(ev, c) {
   const what = {
     Write: `write ${f}`, Edit: `edit ${f}`, Bash: "run this command", PowerShell: "run this PowerShell command",
     run_python: "run this Python code", mcp_add_server: `add the MCP server “${a.name}”`, mcp_remove_server: `remove the MCP server “${a.name}”`,
-    save_memory: "remember this", forget_memory: "forget this", launch_app: `open ${a.app || "an app"}`, message_chat: "send a message to another chat", email_send: "send this email", schedule_task: "do this by itself later", delete_task: "delete this scheduled task", save_skill: "save this skill", save_tool: "test this tool and keep it", own_tool: `use its own tool “${a.tool}”`, web_search: "search the web",
+    save_memory: "remember this", forget_memory: "forget this", launch_app: `open ${a.app || "an app"}`, message_chat: "send a message to another chat", email_send: "send this email", schedule_task: "do this by itself later", save_automation: "save this automation", ask_model: "ask another model this", make_picture: "make this picture", smart_device: "use a smart device", run_automation: `run the automation “${a.automation}”`, automation_learned: "keep this for next time", delete_task: "delete this scheduled task", save_skill: "save this skill", save_tool: "test this tool and keep it", own_tool: `use its own tool “${a.tool}”`, web_search: "search the web",
     WebFetch: "read this web page", browser_navigate: "open this page", browser_click: "click in the browser", browser_type: "type in the browser",
   }[ev.name];
   return `Allow RioFlow to ${what || "use " + labelOf(ev.name)}?` + (ev.who ? ` (sub-agent “${ev.who}”)` : "");

@@ -10,10 +10,10 @@ import re
 import uuid
 from pathlib import Path
 
-from desktop import chats, config
+from desktop import chats, config, scene3d
 
 DIR = config.HOME / "artifacts"
-KINDS = {"html": "html", "svg": "svg", "mermaid": "mmd", "react": "jsx", "markdown": "md", "code": "txt"}
+KINDS = {"html": "html", "svg": "svg", "mermaid": "mmd", "react": "jsx", "markdown": "md", "code": "txt", "3d": "json"}
 BY_FILE = {".html": "html", ".htm": "html", ".svg": "svg", ".mmd": "mermaid", ".jsx": "react", ".md": "markdown"}
 PICTURES = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".webp": "webp"}
 BIGGEST = 2_000_000
@@ -43,6 +43,10 @@ def show(chat_id: str, title: str, kind: str = "", content: str = "", language: 
     (DIR / chat_id).mkdir(parents=True, exist_ok=True)
     (DIR / chat_id / name).write_text(content, encoding="utf-8")
     return {"artifact": f"{chat_id}/{name}", "kind": kind, "title": title, **({"language": re.sub(r"[^\w+#-]", "", language)[:20]} if language else {})}
+
+
+def show_3d(chat_id: str, title: str, objects, links=None, surface=None) -> dict:
+    return show(chat_id, title, "3d", scene3d.checked(objects, links, surface))
 
 
 def path(chat_id: str, name: str) -> Path:

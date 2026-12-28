@@ -6,19 +6,14 @@ Hearing: NVIDIA Parakeet TDT 0.6B v2 (CC-BY-4.0, English), run with sherpa-onnx.
 """
 from __future__ import annotations
 
-import hashlib
 import io
 import json
 import re
-import shutil
-import threading
-import time
 import unicodedata
 import wave
 
-import requests
-
 from desktop import config, identity
+from desktop.local_models import Files, Kept
 
 DIR = config.HOME / "voice"
 SOURCES = {
@@ -53,59 +48,18 @@ NAMES = {f"{g}{n}": f"{label} {n}" for g, label in VOICES.items() for n in range
 STEPS, SPEED, THREADS = 8, 1.05, 4
 RATE_IN = 16000                                              # what the page records: 16-bit mono
 LONGEST = 65 * RATE_IN * 2                                   # bytes of one spoken message
-KEEP = 600                                                   # seconds without use after which the models leave memory
 
-_get = threading.Lock()
-_progress: dict = {}                                         # {"done": bytes} while downloading, {"error": text} after a failure
+_files = Files(DIR, SOURCES, lambda: FILES)
+download = _files.download
 
 
 # ===================================================================== the files
 def ready() -> bool:
-    return all((DIR / f).is_file() and (DIR / f).stat().st_size == size for f, (size, _) in FILES.items())
+    return _files.ready()
 
 
 def status() -> dict:
-    total = sum(size for size, _ in FILES.values())
-    return {"ready": ready(), "size": total, "done": _progress.get("done"), "error": _progress.get("error", ""), "voices": NAMES}
-
-
-def download():
-    """Get what is missing, in the background."""
-    if ready() or not _get.acquire(blocking=False):
-        return
-    _progress.clear()
-    _progress["done"] = 0
-    threading.Thread(target=_download, daemon=True).start()
-
-
-def _download():
-    try:
-        for name, (size, sha) in FILES.items():
-            dest = DIR / name
-            if not (dest.is_file() and dest.stat().st_size == size):
-                if shutil.disk_usage(config.HOME).free < size + 1e9:
-                    raise RuntimeError("There isn't enough free space on this PC")
-                folder, _, rest = name.partition("/")
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                part, digest, start = dest.with_name(dest.name + ".part"), hashlib.sha256(), _progress["done"]
-                with requests.get(SOURCES[folder] + rest, stream=True, timeout=60) as r, open(part, "wb") as f:
-                    r.raise_for_status()
-                    for block in r.iter_content(1 << 20):
-                        f.write(block)
-                        digest.update(block)
-                        _progress["done"] += len(block)
-                if digest.hexdigest() != sha:
-                    part.unlink()
-                    raise RuntimeError("A voice file arrived damaged. Try again")
-                part.replace(dest)
-                _progress["done"] = start
-            _progress["done"] += size
-        _progress.clear()
-    except (OSError, RuntimeError) as exc:                   # requests' errors are OSErrors
-        _progress.clear()
-        _progress["error"] = str(exc) if isinstance(exc, RuntimeError) else "The download stopped. Check the internet connection"
-    finally:
-        _get.release()
+    return {**_files.status(), "voices": NAMES}
 
 
 # ===================================================================== the models, in memory only while they are used
@@ -157,38 +111,7 @@ def _hearer():
         num_threads=THREADS, model_type="nemo_transducer")
 
 
-class _Kept:
-    """A model that is loaded at its first use and leaves memory when nobody used it for a while. One user at a time."""
-    def __init__(self, make):
-        self.make, self.lock, self.model, self.used = make, threading.Lock(), None, 0.0
-
-    def __enter__(self):
-        self.lock.acquire()
-        try:
-            if self.model is None:
-                if not ready():
-                    raise RuntimeError("Voice mode's files aren't downloaded yet")
-                self.model = self.make()
-                threading.Thread(target=self._let_go, daemon=True).start()
-            return self.model
-        except BaseException:
-            self.lock.release()
-            raise
-
-    def __exit__(self, *_):
-        self.used = time.monotonic()
-        self.lock.release()
-
-    def _let_go(self):
-        while True:
-            time.sleep(KEEP / 10)
-            with self.lock:
-                if time.monotonic() - self.used > KEEP:
-                    self.model = None
-                    return
-
-
-SPEAKER, HEARER = _Kept(_Speaker), _Kept(_hearer)
+SPEAKER, HEARER = (Kept(make, lambda: ready(), "Voice mode's files aren't downloaded yet") for make in (_Speaker, _hearer))
 
 
 def warm_up():

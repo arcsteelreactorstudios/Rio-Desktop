@@ -48,7 +48,8 @@ def _wanted(who: str) -> bool:
 def later(chat_id: str):
     """A reply in this chat is finished."""
     global _worker
-    if config.ATTACH or not _wanted(owner(chat_id) or ""):
+    from desktop import automations            # it imports the engine, which imports this module
+    if config.ATTACH or not (_wanted(owner(chat_id) or "") or automations.of_chat(chat_id)):
         return
     with _wake:
         _todo[chat_id] = time.time() + QUIET
@@ -81,7 +82,10 @@ def _work():
                     cancel.set()
         threading.Thread(target=watch, daemon=True).start()
         try:
-            look(cid, cancel)
+            from desktop import automations
+            automations.look_back(cid, cancel)
+            if _wanted(owner(cid) or ""):
+                look(cid, cancel)
         except providers.Cancelled:
             pass
         except Exception as exc:               # no server, a deleted chat, an answer that isn't JSON: nothing is lost
@@ -104,9 +108,18 @@ def _seen() -> dict:
 
 def rewound(cid: str, length: int):
     """The chat was cut to this many messages: what is written from here on is new."""
+    from desktop import automations
+    automations.rewound(cid, length)
     seen = _seen()
     if seen.get(cid, 0) > length:
         FILE.write_text(json.dumps({**seen, cid: length}), encoding="utf-8")
+
+
+def can_ask(chat: dict) -> bool:
+    """Whether its model can answer now without starting a server or swapping the loaded model only for this."""
+    provider = config.get_provider(chat["provider"])
+    return not (local_server.keeps_up(provider) and local_server.is_off(provider)) \
+        and (provider["id"] not in config.IN_RIO or providers.RUNTIME.model == chat["model"] == "rio" or providers.RUNTIME.holds(chat["model"]))
 
 
 def look(cid: str, cancel: threading.Event) -> int:
@@ -119,9 +132,7 @@ def look(cid: str, cancel: threading.Event) -> int:
     new = messages[seen.get(cid, 0):]
     said = [m["content"].replace(VOICE_NOTE, "").replace(RESEARCH_NOTE, "") for m in new if m["role"] == "user" and not m.get("from")]
     provider = config.get_provider(chat["provider"])
-    if sum(map(len, said)) >= LEAST and not (local_server.keeps_up(provider) and local_server.is_off(provider)) \
-            and (provider["id"] not in config.IN_RIO or providers.RUNTIME.model == chat["model"] == "rio"
-                 or providers.RUNTIME.holds(chat["model"])):   # never swaps the loaded model only to learn
+    if sum(map(len, said)) >= LEAST and can_ask(chat):
         known = "\n".join(f"- {f}" for f in memory.in_prompt(who)) or "(nothing yet)"
         ask = {"role": "user", "content": ASK.format(known=known)}
         if provider.get("local") or local_server.is_local(provider["base_url"]):

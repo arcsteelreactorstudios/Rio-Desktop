@@ -8,19 +8,23 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 import threading
 import time
 import uuid
 from pathlib import Path
 
+import psutil
+
 from desktop import chats, config, engine
 
 FILE = config.HOME / "tasks.json"
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-REPEATS = ("once", "daily", "weekly", "hours")
+REPEATS = ("once", "daily", "weekly", "hours", "app")   # app: each time a program is opened
 LOOK = 15                                      # seconds between two looks at the clock
 _lock = threading.RLock()
 _started = False
+_open: set[str] | None = None                 # the programs that ran at the last look; None: nothing waits for one
 
 
 def load() -> list[dict]:
@@ -51,12 +55,19 @@ def _change(tid: str, **changes) -> dict:
 def _clean(spec: dict) -> dict:
     """Check what the user or the model asked for; a ValueError says what is wrong."""
     title, prompt = " ".join(str(spec.get("title") or "").split())[:80], str(spec.get("prompt") or "").strip()[:20000]
-    if not title or not prompt:
+    auto = str(spec.get("automation") or "")
+    if auto:                                   # one the user taught (desktop/automations.py); the prompt is then an extra note
+        from desktop import automations        # it imports this module
+        title = title or automations.get(auto)["title"]
+    if not title or not (prompt or auto):
         raise ValueError("A task needs a name and what RioFlow should do.")
     repeat = spec.get("repeat") or "once"
     if repeat not in REPEATS:
         raise ValueError(f"repeat must be one of {', '.join(REPEATS)}")
-    out = {"title": title, "prompt": prompt, "repeat": repeat, "time": "", "date": "", "days": [], "every_hours": 0}
+    out = {"title": title, "prompt": prompt, "repeat": repeat, "time": "", "date": "", "days": [], "every_hours": 0, "app": "", "automation": auto}
+    if repeat == "app":
+        out["app"] = _program(spec.get("app"))
+        return out
     if repeat == "hours":
         try:
             out["every_hours"] = float(spec.get("every_hours") or 0)
@@ -85,8 +96,18 @@ def _clean(spec: dict) -> dict:
     return out
 
 
+def _program(name) -> str:
+    name = re.split(r"[\\/]", str(name or "").strip().strip('"'))[-1].lower()
+    name += "" if not name or name.endswith(".exe") else ".exe"
+    if not re.fullmatch(r"[^<>:\"/|?*]{1,100}\.exe", name):
+        raise ValueError("app must be the program's file name, such as steam.exe")
+    return name
+
+
 def following(task: dict, after: float) -> float:
     """The next time this task is due after a moment, or 0 when it never is again."""
+    if task["repeat"] == "app":
+        return 0                               # not by the clock: look() sees the program start
     if task["repeat"] == "hours":
         return after + task["every_hours"] * 3600
     at = dt.time.fromisoformat(task["time"])
@@ -104,6 +125,8 @@ def following(task: dict, after: float) -> float:
 
 def when(task: dict) -> str:
     """In words, for the user."""
+    if task["repeat"] == "app":
+        return f"Each time {task['app']} is opened"
     if task["repeat"] == "hours":
         n = task["every_hours"]
         return "Every hour" if n == 1 else f"Every {n * 60:g} minutes" if n < 1 else f"Every {n:g} hours"
@@ -123,7 +146,7 @@ def described(spec: dict) -> str:
 # ===================================================================== the user's and the model's changes
 def public(task: dict) -> dict:
     return {**{k: task.get(k) for k in ("id", "title", "prompt", "repeat", "time", "date", "days", "every_hours", "mode", "cwd", "on",
-                                        "next", "last", "problem", "chat", "wake")}, "when": when(task)}
+                                        "next", "last", "problem", "chat", "wake", "app", "automation")}, "when": when(task)}
 
 
 def put(spec: dict, tid: str = "") -> dict:
@@ -148,7 +171,7 @@ def switch(tid: str, on: bool) -> dict:
     if not task:
         raise KeyError(tid)
     due = following(task, time.time()) if on else 0
-    if on and not due:
+    if on and not due and task["repeat"] != "app":
         raise ValueError("That time is over. Edit the task and choose a new one.")
     return public(_change(tid, on=on, next=due, problem=""))
 
@@ -183,35 +206,58 @@ def delete(tid: str) -> str:
 
 
 # ===================================================================== running
+def chat_for(job: dict) -> str:
+    """The chat a task or automation works in: always the same one, or a new one when the user deleted it."""
+    try:
+        if job["chat"]:
+            return chats.load_chat(job["chat"])["id"]
+    except (OSError, ValueError):
+        pass
+    try:
+        config.get_provider(job["provider"])
+        provider, model = job["provider"], job["model"]
+    except (KeyError, ValueError):
+        provider = model = None                # the default one
+    chat = chats.new_chat(job["cwd"] or None, provider, model, None, job["mode"])
+    chat["title"] = job["title"]
+    chats.save_chat(chat)
+    return chat["id"]
+
+
 def run(tid: str) -> str:
     """Start a task now; returns its chat."""
     task = next((t for t in load() if t["id"] == tid), None)
     if not task:
         raise KeyError(tid)
-    try:
-        cid = chats.load_chat(task["chat"])["id"] if task["chat"] else ""
-    except (OSError, ValueError):
-        cid = ""                               # the user deleted that chat
-    if not cid:
-        try:
-            config.get_provider(task["provider"])
-            provider, model = task["provider"], task["model"]
-        except (KeyError, ValueError):
-            provider = model = None            # the default one
-        chat = chats.new_chat(task["cwd"] or None, provider, model, None, task["mode"])
-        chat["title"] = task["title"]
-        chats.save_chat(chat)
-        cid = chat["id"]
+    if task.get("automation"):
+        from desktop import automations
+        cid = automations.run(task["automation"], task["prompt"])
+        _change(tid, chat=cid)
+        return cid
+    cid = chat_for(task)
     _change(tid, chat=cid)
     engine.start_run(cid, peer={"id": uuid.uuid4().hex[:10], "text": task["prompt"],
                                 "from": {"id": tid, "title": task["title"], "kind": "task"}})
     return cid
 
 
+def _opened(tasks: list[dict]) -> set[str]:
+    """The programs that were opened since the last look, when a task waits for one."""
+    global _open
+    if not any(t["on"] and t["repeat"] == "app" for t in tasks):
+        _open = None
+        return set()
+    before, _open = _open, {(p.info["name"] or "").lower() for p in psutil.process_iter(["name"])}
+    return _open - before if before is not None else set()
+
+
 def look(now: float):
     """Start what is due. The next time is written down first: a task that takes the PC down doesn't start again with it."""
-    for task in load():
-        if not task["on"] or not task["next"] or task["next"] > now:
+    planned = load()
+    opened = _opened(planned)
+    for task in planned:
+        app = task["repeat"] == "app"
+        if not task["on"] or (task["app"] not in opened if app else not task["next"] or task["next"] > now):
             continue
         if task.get("wake"):
             delete(task["id"])
@@ -219,7 +265,7 @@ def look(now: float):
             continue
         due = following(task, now)
         try:
-            _change(task["id"], next=due, last=now, on=bool(due), problem="")
+            _change(task["id"], next=due, last=now, on=bool(due) or app, problem="")
         except KeyError:
             continue
         try:

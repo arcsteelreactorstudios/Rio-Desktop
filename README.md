@@ -14,8 +14,12 @@ can be used from your phone. You choose the AI model: a free one from Hugging Fa
   OpenAI-compatible server, or use keys for OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral, DeepSeek or xAI.
 - **Deep research.** Many searches at once, pages compared, sources linked. Add a screenshot of a website and RioFlow looks for the site it shows.
 - **Rewind.** Go back to any of your messages: the conversation, the files RioFlow changed with its own file tools, or both.
+- **Automations.** Teach RioFlow a job once, in words or with a screen recording. It asks when it is stuck, remembers what helped, and starts the job
+  by hand, at set times or when a program opens. A video needs a model that can see pictures, and a one-time download of Whisper (1.8 or 6.2 GB).
 - **Browser and desktop control.** A browser pane that you and RioFlow share, and Sky Wave, which lets RioFlow use the PC's screen after you allow it.
 - **Tools.** MCP servers, email, skills, scheduled tasks and tools that RioFlow makes for itself.
+- **PC check and smart home.** It can look for crashes, driver errors and full drives, and use WLED, Shelly, Tasmota, Philips Hue, Roku and Home Assistant
+  devices that you connect.
 - **Memory and voice.** It remembers things between chats, and can talk with you using voices that run on the PC.
 - **Phone and laptop.** An Android app, RioFlow Companion for Windows laptops and a web page show the same chats. Other people can have their own account on your PC.
 - **KaliBridge** (optional). A Kali Linux computer in Docker for RioFlow. Only use it on systems you own or are allowed to test.

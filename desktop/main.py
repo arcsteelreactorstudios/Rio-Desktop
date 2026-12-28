@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import uvicorn
 
-from desktop import catalogue, config, devices, engine, people, phone, server, startup, tasks, tray
+from desktop import automations, catalogue, config, devices, engine, pc, people, phone, server, startup, tasks, tray
 from desktop.kalibridge import KALI
 from desktop.mcp import HUB
 from desktop.runtime import RUNTIME
@@ -93,7 +93,9 @@ def main():
     # else another model was used last or is the default: RioFlow stays out of memory until it gets a message (Runtime.ensure)
     catalogue.after_restart()
     HUB.start_all()
+    automations.after_restart()
     tasks.start()
+    pc.start()
     if phone.key() or devices.public() or people.public():        # a phone, another computer or another person
         phone.serve()
     watch_stop_hotkey(server.stop_control)

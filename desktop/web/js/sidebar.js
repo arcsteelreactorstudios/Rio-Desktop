@@ -27,6 +27,7 @@ async function refreshState() {
   if (now === drawn) return;
   drawn = now;
   renderSidebar(); renderAll();
+  $("#autoCount").textContent = st.automations.length || "";
   $("#taskCount").textContent = st.tasks.filter(t => t.on).length || "";
   const need = st.chats.filter(c => c.waiting).length;
   $("#agentCount").textContent = need ? `${need} ${need === 1 ? "needs" : "need"} you` : st.chats.filter(c => c.active).length || "";

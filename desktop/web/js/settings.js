@@ -36,10 +36,13 @@ function sGeneral(c) {
   const seg = el("div", { class: "seg" }, ["ask", "auto"].map(m => el("button", { class: s.permission_mode === m ? "on" : "", onclick: () => setPerm(m).then(() => openSettings("general")) }, m === "ask" ? "Ask first" : "Auto-approve")));
   const inj = el("input", { type: "checkbox" }); inj.checked = s.injection_guard;
   inj.onchange = () => saveSettings({ injection_guard: inj.checked }, inj.checked ? "Prompt injection protection is on" : "Prompt injection protection is off");
+  const watch = el("input", { type: "checkbox" }); watch.checked = s.watch_pc;
+  watch.onchange = () => saveSettings({ watch_pc: watch.checked });
   c.append(field("Default working folder", cwd, "New chats start here. You can change it per chat with the folder chip."),
     field("Permissions", seg, "Ask first: you approve each command, file change and MCP server. Sky Wave always asks. Identity has finer choices."),
     startupField(), voiceField(),
     field("Prompt injection protection", el("label", { class: "check" }, inj, "Watch for hidden instructions in web pages, files and tools"), "When on, RioFlow warns you about suspicious text and then asks before every action that changes something. When off, a web page or file could trick RioFlow, so take care with Auto-approve."),
+    field("This PC", el("label", { class: "check" }, watch, "Tell me when the PC needs me"), "RioFlow looks at memory, drives, frozen apps, Windows' error log and Windows Defender now and then, and sends you a message when something is wrong. Nothing leaves the PC."),
     field("Custom instructions", instr, "Added to every conversation."),
     el("button", { class: "btn primary", onclick: () => saveSettings({ default_cwd: cwd.value.trim(), instructions: instr.value }) }, "Save"));
 }
@@ -92,6 +95,9 @@ function sModels(c) {
     const pickH = el("select", {}, el("option", { value: "" }, "The same as the chat"), online.flatMap(p => (p.models || []).map(m => el("option", { value: JSON.stringify({ provider: p.id, model: m }), selected: now.provider === p.id && now.model === m }, `${nameOf(p, m)} (${provName(p)})`))));
     pickH.onchange = () => saveSettings({ helper_model: pickH.value ? JSON.parse(pickH.value) : {} }, "Saved");
     c.append(el("div", { style: "margin:18px 0" }, field("Model for helpers (sub-agents)", pickH, "A small, fast online model can research while your main model works. What a helper gets to see is sent to that provider.")));
+    const ex = S.state.settings.expert_model, pickE = el("select", {}, el("option", { value: "" }, "None"), online.flatMap(p => (p.models || []).map(m => el("option", { value: JSON.stringify({ provider: p.id, model: m }), selected: ex.provider === p.id && ex.model === m }, `${nameOf(p, m)} (${provName(p)})`))));
+    pickE.onchange = () => saveSettings({ expert_model: pickE.value ? JSON.parse(pickE.value) : {} }, "Saved");
+    c.append(el("div", { style: "margin:18px 0" }, field("Model to ask for advice", pickE, "When RioFlow isn't sure, it can ask this one a question. Only that question is sent, nothing else from the chat.")));
   }
   // add form
   const presets = S.state.presets;
@@ -135,7 +141,7 @@ function sMcp(c) {
       try { await api(`/skills/${k.name}`, { method: "DELETE" }); } catch (e) { toast(e.message, true); }
       await refreshState(); openSettings("mcp");
     } }, "Delete")), el("div", { class: "muted", style: "font-size:12.5px;margin-top:4px" }, k.about))),
-    ...ownToolCards(),
+    ...ownToolCards(), ...pictureCard(), ...smartHomeCards(),
     el("h3", { style: "margin:20px 0 0;font-size:14px" }, "Connected programs"),
     el("div", { style: "margin:14px 0" }), el("div", { id: "mcpBox" }), el("button", { class: "btn primary", onclick: mcpForm }, "Add server"));
   const box = $("#mcpBox", c);

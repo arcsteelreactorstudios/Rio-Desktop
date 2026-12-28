@@ -9,7 +9,7 @@ from pathlib import Path
 from fastapi import APIRouter, Body, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from desktop import catalogue, chats, config, devices, engine, identity, local_server, mail, meeting, memory, notices, own_tools, people, phone, providers, skills, startup, tasks, voice
+from desktop import catalogue, chats, config, devices, engine, identity, local_server, mail, meeting, memory, notices, own_tools, people, phone, pictures, providers, skills, smart_home, startup, tasks, voice
 from desktop.kalibridge import KALI
 from desktop.mcp import HUB
 from desktop.remote import REMOTE
@@ -175,6 +175,33 @@ async def voice_hear(request: Request):
     return {"text": await asyncio.to_thread(voice.hear, bytes(sound))}
 
 
+# =========================================================================== pictures and the smart home
+@routes.post("/api/pictures/key")
+def pictures_key(body: dict = Body(...)):
+    pictures.set_key(str(body.get("key", "")))
+    return {"ok": True}
+
+
+@routes.get("/api/smart")
+def smart_devices():
+    return smart_home.public()
+
+
+@routes.post("/api/smart/scan")
+def smart_scan(body: dict = Body(default={})):
+    return smart_home.look_at(str(body["address"])) if body.get("address") else smart_home.scan()
+
+
+@routes.post("/api/smart/{did}")
+def smart_connect(did: str, body: dict = Body(default={})):
+    return smart_home.connect(did, str(body.get("token", "")))
+
+
+@routes.delete("/api/smart/{did}")
+def smart_forget(did: str):
+    return smart_home.forget(did)
+
+
 # =========================================================================== settings
 @routes.get("/api/settings")
 def get_settings():
@@ -191,7 +218,7 @@ def patch_settings(request: Request, changes: dict = Body(...)):
     allowed = {"permission_mode", "always_allow", "default_cwd", "use_claude_desktop_mcp", "rio_server_url",
                "rio_context", "user_name", "instructions", "effort", "mode", "rio_device",
                "injection_guard", "kalibridge_offer", "remote_control", "start_with_windows", "start_model",
-               "start_kalibridge", "learn", "helper_model", "voice"}
+               "start_kalibridge", "learn", "helper_model", "expert_model", "watch_pc", "voice"}
     bad = set(changes) - allowed
     if bad:
         raise ValueError(f"unknown settings: {sorted(bad)}")
@@ -203,16 +230,18 @@ def patch_settings(request: Request, changes: dict = Body(...)):
         raise ValueError("mode must be chat or code")
     if changes.get("rio_device") not in (None, "auto", "gpu", "cpu"):
         raise ValueError("rio_device must be auto, gpu or cpu")
-    for k in ("injection_guard", "remote_control", "start_with_windows", "start_model", "start_kalibridge", "learn",
+    for k in ("injection_guard", "remote_control", "start_with_windows", "start_model", "start_kalibridge", "learn", "watch_pc",
               "use_claude_desktop_mcp"):
         if not isinstance(changes.get(k, False), bool):
             raise ValueError(f"{k} must be true or false")
-    if pick := changes.get("helper_model"):
+    for which in ("helper_model", "expert_model"):
+        if not (pick := changes.get(which)):
+            continue
         if not isinstance(pick, dict) or set(pick) != {"provider", "model"} or not all(isinstance(v, str) and v for v in pick.values()):
-            raise ValueError("helper_model must name a provider and a model")
+            raise ValueError(f"{which} must name a provider and a model")
         p = config.get_provider(pick["provider"])
         if p["id"] in config.IN_RIO or local_server.is_local(p["base_url"]):
-            raise ValueError("Sub-agents can use the chat's own model or an online one. Two models on this PC at once don't fit.")
+            raise ValueError("Only the chat's own model or an online one can be used here. Two models on this PC at once don't fit.")
     if "remote_control" in changes:
         if request.state.phone:
             raise ValueError("Remote control can only be switched on or off on the PC.")

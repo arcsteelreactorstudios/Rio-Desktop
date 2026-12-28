@@ -3,7 +3,7 @@
 ; Installs for the current user only (no admin prompt). Silent install: RioSetup.exe /VERYSILENT /NAME="Sam"
 
 #define AppName "RioFlow"
-#define AppVersion "1.0.36"
+#define AppVersion "1.0.37"
 #define Publisher "Arcsteel Reactor Studios"
 
 [Setup]

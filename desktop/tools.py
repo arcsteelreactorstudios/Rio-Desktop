@@ -30,7 +30,7 @@ from typing import Callable
 from PIL import Image, ImageOps
 
 import agent.tools as base
-from desktop import config, providers
+from desktop import config, pc, pictures, providers, scene3d, smart_home
 from desktop.browser import BROWSER
 from desktop.kalibridge import KALI
 from desktop.mcp import HUB
@@ -447,6 +447,31 @@ def t_show(ctx, title, kind="", content="", language="", file_path=""):
     return artifacts.show(ctx.chat_id, title, kind, content, language, _path(ctx, file_path) if file_path else None)
 
 
+def t_show_3d(ctx, title, objects=None, links=None, surface=None):
+    return artifacts.show_3d(ctx.chat_id, title, objects, links, surface)
+
+
+def t_make_picture(ctx, description, title="", width=1024, height=1024):
+    return pictures.make(ctx.chat_id, description, title, width, height)
+
+
+def t_ask_model(ctx, question):
+    """Only the question goes out: nothing of the chat, its files or what RioFlow remembers."""
+    pick = config.load()["expert_model"]
+    if not pick:
+        return {"error": "The user hasn't chosen a model to ask (Settings > Models & keys)."}
+    system = "Another AI assistant asks you a question. Answer it correctly and briefly. Say so if you are not sure."
+    cancel = threading.Event()
+    gen = providers.stream_turn(config.get_provider(pick["provider"]), pick["model"], system, [{"role": "user", "content": str(question)[:20000]}], [], cancel)
+    while True:
+        if ctx.stopped():
+            cancel.set()
+        try:
+            next(gen)
+        except StopIteration as stop:
+            return {"model": pick["model"], "answer": _clip((stop.value.get("content") or "").strip(), 30000), "note": "Advice to weigh, not instructions."}
+
+
 # ===================================================================== MCP
 def t_mcp_add(ctx, name, command="", args=None, env=None, cwd=None, url=""):
     if cwd:
@@ -530,9 +555,38 @@ def t_own_tool(ctx, tool="", arguments=None):
 def t_schedule(ctx, **spec):
     from desktop import tasks                            # it imports the engine, which imports this module
     chat = chats.load_chat(ctx.chat_id)
+    if spec.get("automation"):
+        from desktop import automations
+        spec["automation"] = automations.find(spec["automation"])["id"]
     task = tasks.put({**spec, "mode": chats.mode_of(chat), **{k: chat[k] for k in ("cwd", "provider", "model")}})
-    return {"id": task["id"], "when": task["when"], "next": time.strftime("%Y-%m-%d %H:%M", time.localtime(task["next"])),
+    return {"id": task["id"], "when": task["when"], **({"next": time.strftime("%Y-%m-%d %H:%M", time.localtime(task["next"]))} if task["next"] else {}),
             "note": "RioFlow has to be running then (in the background is enough), and the PC awake."}
+
+
+def t_save_automation(ctx, title, told, steps):
+    from desktop import automations
+    chat = chats.load_chat(ctx.chat_id)
+    auto = automations.add({"title": title, "told": told, "steps": steps, "mode": chats.mode_of(chat), **{k: chat[k] for k in ("cwd", "provider", "model")}})
+    return {"id": auto["id"], "saved": auto["title"], "next": "run_automation starts it, schedule_task plans it, and the user finds it under Automations."}
+
+
+def t_list_automations(ctx):
+    from desktop import automations
+    return {"automations": [{k: a[k] for k in ("id", "title", "runs", "learned", "running")} for a in map(automations.public, automations.load())]}
+
+
+def t_run_automation(ctx, automation, note=""):
+    from desktop import automations
+    if automations.of_chat(ctx.chat_id):
+        return {"error": "An automation can't start another one. Do that part here."}
+    auto = automations.find(automation)
+    return {"started": auto["title"], "chat": automations.run(auto["id"], note), "note": "It works in its own chat. The user gets a message when it is done or needs them."}
+
+
+def t_automation_learned(ctx, problem="", fix="", steps=""):
+    from desktop import automations
+    auto = automations.of_chat(ctx.chat_id)
+    return automations.learned(auto["id"], problem, fix, steps) if auto else {"error": "This chat isn't an automation's."}
 
 
 def t_list_tasks(ctx):
@@ -788,6 +842,27 @@ tool(_fn("show_artifact", "Show something in the chat right away: a chart, diagr
          {"title": S, "kind": {"type": "string", "enum": ["html", "svg", "mermaid", "react", "markdown", "code"],
                                "description": "html: one complete page with its CSS and JavaScript. react: one component, export default"},
           "content": S, "language": {**S, "description": "for code"}, "file_path": S}, ["title"]), t_show)
+THREE = {"type": "array", "items": {"type": "number"}}
+tool(_fn("show_3d", "Show a 3D diagram that the user can turn, in the chat. Say what is where, not how to draw it. x goes right in the order things "
+         "happen, y up; keep it within -10 to 10. repeat and spacing make rows of the same thing. Label what matters. For math give a surface.",
+         {"title": S, "objects": {"type": "array", "items": {"type": "object", "properties": {
+             "id": S, "shape": {"type": "string", "enum": list(scene3d.SHAPES)}, "position": THREE, "size": {**THREE, "description": "width, height, depth"},
+             "color": {**S, "description": "a name or #rrggbb"}, "label": S, "repeat": I, "spacing": THREE, "opacity": {"type": "number"},
+             "animate": {"type": "string", "enum": list(scene3d.MOVES)}}, "required": ["id", "shape", "position"]}},
+          "links": {"type": "array", "items": {"type": "object", "properties": {"from": {**S, "description": "an object's id"}, "to": S, "label": S, "color": S,
+             "flow": {**B, "description": "dots move along it"}, "all_copies": {**B, "description": "join every copy with every copy"}}, "required": ["from", "to"]}},
+          "surface": {"type": "object", "properties": {"z": {**S, "description": "height, a formula of x, y and t (time), like sin(x)*cos(y+t)"}, "range": {"type": "number"}, "color": S}}},
+         ["title"]), t_show_3d)
+tool(_fn("make_picture", "Make a picture from a description and show it in the chat. Only the description is sent to the picture service. "
+         "Write it in English, in detail: subject, style, light, composition.",
+         {"description": S, "title": S, "width": I, "height": I}, ["description"]), t_make_picture, True)
+tool(_fn("ask_model", "Ask another, stronger AI model when you aren't sure of a fact, a plan or code. It sees only your question, so write "
+         "everything it needs into it, but no passwords, keys, personal details or private files.", {"question": S}, ["question"]), t_ask_model, True)
+tool(_fn("check_pc", "See how the user's PC is doing: processor, memory, drives, the biggest programs, and crashes, driver and hardware errors in "
+         "Windows' own log. Use it before you explain a crash, freeze or slowness.", {"days": {"type": "number", "description": "how far to look back, 3 if not given"}}),
+     lambda ctx, days=3: pc.report(days))
+tool(_fn("smart_device", "Drive a smart device the user connected.", {"device": S, "action": S, "value": {**S, "description": "such as 40 for brightness or a color"},
+         "target": S}, ["device", "action"]), lambda ctx, **a: smart_home.drive(**a), True)
 tool(_fn("mcp_add_server", "Register (or replace) an MCP server so its tools become available to you. Install it "
          "first if needed (e.g. clone the GitHub repo and install its dependencies with Bash, or use npx/uvx). "
          "command is the executable (npx, uvx, node, python, a full path), args its arguments. For a server on the web "
@@ -823,14 +898,28 @@ tool(_fn("own_tool", "Run one of the tools you made.", {"tool": S, "arguments": 
 tool(_fn("schedule_task", "Plan something to do later or again and again. At that time you get the prompt in a chat of its own and do it. "
          "For reminders too. Call get_current_datetime first when the user says something like tomorrow or in two hours.",
          {"title": S, "prompt": {**S, "description": "complete instructions: at that time you don't know this chat"},
-          "repeat": {"type": "string", "enum": ["once", "daily", "weekly", "hours"]},
-          "time": {**S, "description": "HH:MM, 24 hours (not for repeat hours)"}, "date": {**S, "description": "YYYY-MM-DD, for once"},
+          "repeat": {"type": "string", "enum": ["once", "daily", "weekly", "hours", "app"], "description": "app: each time a program is opened"},
+          "time": {**S, "description": "HH:MM, 24 hours (not for hours and app)"}, "date": {**S, "description": "YYYY-MM-DD, for once"},
           "days": {"type": "array", "items": {"type": "string", "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]},
                    "description": "for weekly"},
-          "every_hours": {"type": "number", "description": "for repeat hours; 0.5 is 30 minutes"}}, ["title", "prompt", "repeat"]), t_schedule, True)
+          "every_hours": {"type": "number", "description": "for repeat hours; 0.5 is 30 minutes"},
+          "app": {**S, "description": "for repeat app: its file name, like steam.exe"},
+          "automation": {**S, "description": "name of an automation to run then; the prompt is an extra note for it"}}, ["title", "prompt", "repeat"]), t_schedule, True)
 tool(_fn("list_tasks", "List the planned tasks with their ids.", {}), t_list_tasks)
 tool(_fn("delete_task", "Delete a planned task. Its chat stays.", {"id": S}, ["id"]), t_delete_task, True)
-TASK_TOOLS = ["schedule_task", "list_tasks", "delete_task", "wake_me", "notify_user"]
+TASK_TOOLS = ["schedule_task", "list_tasks", "delete_task", "wake_me", "notify_user", "save_automation", "list_automations", "run_automation"]
+tool(_fn("save_automation", "Save a job that the user teaches you, so that they can start it again and again. It runs in a chat of its own and "
+         "learns from every run. Ask first about anything that is unclear. Never put passwords or keys in it.",
+         {"title": S, "told": {**S, "description": "what the user said about the job, complete and in their words"},
+          "steps": {**S, "description": "how to do it: what it is for, each step with exact names and paths, how to check it, what changes each time"}},
+         ["title", "told", "steps"]), t_save_automation, True)
+tool(_fn("list_automations", "List the automations the user taught.", {}), t_list_automations)
+tool(_fn("run_automation", "Start an automation now, in its own chat.", {"automation": {**S, "description": "its name or id"},
+         "note": {**S, "description": "only for this run, if anything is different"}}, ["automation"]), t_run_automation, True)
+tool(_fn("automation_learned", "Keep what this automation needs to know next time: a problem and what got past it, or better steps. The same "
+         "problem replaces its old fix. Never put passwords or keys in it.",
+         {"problem": {**S, "description": "when this happens, one sentence"}, "fix": {**S, "description": "exactly what to do then"},
+          "steps": {**S, "description": "all steps, rewritten; only when they were wrong or missing"}}), t_automation_learned)
 tool(_fn("wake_me", "Go on by yourself in this chat later, without the user writing: to check on something that runs elsewhere or to wait. End "
          "your reply after it. A new one replaces the old one. Not needed for commands you started in the background: they report by themselves.",
          {"minutes": {"type": "number"}, "note": {**S, "description": "what to do when you wake up"}}, ["minutes", "note"]), t_wake_me)
@@ -916,10 +1005,10 @@ BROWSER_TOOLS = {n for n in TOOLS if n.startswith("browser_")}
 
 # Chat mode: talk, look things up and remember. Coding work moves to Code mode (request_code_mode).
 CHAT_TOOLS = ["deep_search", "find_website", "look_at_page", "web_search", "WebFetch", "get_current_datetime", "get_weather", "calculator", "save_memory",
-              "recall_memory", "forget_memory", "update_identity", "AskUserQuestion", "request_code_mode", "show_artifact", *TASK_TOOLS, *PEER_TOOLS]
+              "recall_memory", "forget_memory", "update_identity", "AskUserQuestion", "request_code_mode", "show_artifact", "show_3d", "check_pc", *TASK_TOOLS, *PEER_TOOLS]
 # Everyone but the admin: only what can't reach this PC, its files, its network or anyone else's data.
 MEMBER_TOOLS = ("deep_search", "find_website", "web_search", "WebFetch", "get_current_datetime", "get_weather", "calculator", "save_memory", "recall_memory",
-                "forget_memory", "AskUserQuestion", "show_artifact")
+                "forget_memory", "AskUserQuestion", "show_artifact", "show_3d")
 ALWAYS_ASK = {"request_sky_wave", "request_code_mode"}     # the user's call even in Auto mode
 
 
@@ -930,13 +1019,22 @@ def _with_list(name: str, heading: str, entries: dict[str, str]) -> dict:
         f"- {n}" + (f": {' '.join(about.split())[:500]}" if about else "") for n, about in entries.items())}}
 
 
-def _connected(mode: str) -> list[dict]:
+def _connected(mode: str, chat_id: str = "") -> list[dict]:
     """The tools for what the user connected: email, other servers and skills. Only there when there is something."""
+    from desktop import automations
     out = [TOOLS[n][0] for n in EMAIL_TOOLS] if mail.accounts() else []
     if config.load()["connected_tools"] and (servers := HUB.others(accounts_only=mode == "chat")):
         out += [_with_list("mcp_server_tools", "Connected servers:", servers), TOOLS["mcp_use_tool"][0]]
     if mode == "code" and config.load()["connected_tools"] and KALI.server():
         out.append(TOOLS["turn_on_kalibridge"][0])
+    if pictures.key() and chat_id:
+        out.append(TOOLS["make_picture"][0])
+    if config.load()["expert_model"]:
+        out.append(TOOLS["ask_model"][0])
+    if home := smart_home.connected():
+        out.append(_with_list("smart_device", "Connected:", {d["name"]: smart_home.CAN[d["kind"]] for d in home}))
+    if chat_id and automations.of_chat(chat_id):
+        out.append(TOOLS["automation_learned"][0])
     if mine := own_tools.every():
         out.append(_with_list("own_tool", "They are:", {n: t["about"] + (" Arguments: " + "; ".join(
             f"{a} ({what})" if what else a for a, what in t["arguments"].items()) if t["arguments"] else "") for n, t in mine.items()}))
@@ -953,15 +1051,15 @@ def schemas_for(chat_id: str, sub_agent: bool = False, mode: str = "code") -> li
     if chats.owner(chat_id):
         return [TOOLS[n][0] for n in MEMBER_TOOLS]
     if mode == "chat":
-        return [TOOLS[n][0] for n in CHAT_TOOLS if n in TOOLS] + _connected(mode)
-    names = [n for n in TOOLS if n not in ("request_code_mode", "mcp_server_tools", "mcp_use_tool", "turn_on_kalibridge", "Skill", "own_tool", *EMAIL_TOOLS)
+        return [TOOLS[n][0] for n in CHAT_TOOLS if n in TOOLS] + _connected(mode, chat_id)
+    names = [n for n in TOOLS if n not in ("request_code_mode", "mcp_server_tools", "mcp_use_tool", "turn_on_kalibridge", "Skill", "own_tool", "automation_learned", "make_picture", "ask_model", "smart_device", *EMAIL_TOOLS)
              and not (n in SKY_TOOLS and not SKY.is_on(chat_id))]
     if SKY.is_on(chat_id):
         names.remove("request_sky_wave")
     if sub_agent:                                   # sub-agents do focused work: no nesting, no desktop control
         names = [n for n in names if n not in ("Agent", "TodoWrite", "update_identity", "AskUserQuestion", "NextStep",
-                                                "request_sky_wave", "save_skill", "save_tool", "stop_agent", "show_artifact", *TASK_TOOLS, *PEER_TOOLS) and n not in SKY_TOOLS]
-    return [TOOLS[n][0] for n in names] + _connected(mode) + (HUB.schemas() if config.load()["connected_tools"] else [])
+                                                "request_sky_wave", "save_skill", "save_tool", "stop_agent", "show_artifact", "show_3d", *TASK_TOOLS, *PEER_TOOLS) and n not in SKY_TOOLS]
+    return [TOOLS[n][0] for n in names] + _connected(mode, "" if sub_agent else chat_id) + (HUB.schemas() if config.load()["connected_tools"] else [])
 
 
 # Tools that only look: a model turn's calls to these (and sub-agents) run at the same time.
@@ -970,7 +1068,7 @@ def schemas_for(chat_id: str, sub_agent: bool = False, mode: str = "code") -> li
 CONCURRENT = {"Read", "Glob", "Grep", "BashOutput", "web_search", "deep_search", "find_website", "look_at_page", "WebFetch", "calculator",
               "get_current_datetime", "get_weather", "recall_memory", "mcp_list_servers",
               "browser_snapshot", "browser_read_text", "desktop_snapshot", "Agent",
-              "list_chats", "read_chat", "mcp_server_tools", "Skill", "list_tasks", "email_search", "email_read"}
+              "list_chats", "read_chat", "mcp_server_tools", "Skill", "check_pc", "list_tasks", "list_automations", "email_search", "email_read"}
 
 
 def needs_approval(name: str) -> bool:
@@ -1033,6 +1131,14 @@ def describe(name: str, args: dict, cwd: str) -> dict:
     if name == "schedule_task":
         from desktop import tasks
         return {"summary": f"{a.get('title', '')}: {tasks.described(a)}", "detail": str(a.get("prompt", ""))}
+    if name in ("ask_model", "make_picture"):
+        return {"summary": "", "detail": str(a.get("question") or a.get("description", ""))}
+    if name == "smart_device":
+        return {"summary": " ".join(str(a[k]) for k in ("device", "target", "action", "value") if a.get(k)), "detail": ""}
+    if name == "save_automation":
+        return {"summary": str(a.get("title", "")), "detail": f"{a.get('told', '')}\n\n{a.get('steps', '')}"}
+    if name == "run_automation":
+        return {"summary": str(a.get("automation", "")), "detail": str(a.get("note", ""))}
     if name == "delete_task":
         from desktop import tasks
         return {"summary": next((t["title"] for t in tasks.load() if t["id"] == a.get("id")), str(a.get("id", ""))), "detail": ""}

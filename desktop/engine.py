@@ -383,6 +383,9 @@ def _own_message(item: dict) -> dict:
     if item["from"]["kind"] == "task":
         body = (f"<scheduled_task title=\"{title}\">\n{body}\n</scheduled_task>\n(The user planned this task and it is due now. Do it "
                 "now, without asking whether to start: the user may not be there. End with a short result.)")
+    elif item["from"]["kind"] == "automation":
+        from desktop import automations                      # it imports this module
+        body = automations.brief(item["from"]["id"], item["from"]["run"], body if item["from"]["note"] else "")
     elif item["from"]["kind"] == "helper":
         body += "\n\n(You are a background agent. Your last reply goes to the chat that started you, and only that: make it complete.)"
     elif item["from"]["kind"] == "helper_done":

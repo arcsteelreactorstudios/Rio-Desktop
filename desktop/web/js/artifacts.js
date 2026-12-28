@@ -6,6 +6,7 @@ const LIBS = "https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpk
 const FRAME_RULES = `default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: ${LIBS}; style-src 'unsafe-inline' ${LIBS} https://fonts.googleapis.com; font-src data: ${LIBS} https://fonts.gstatic.com; img-src data: blob:; media-src data: blob:; worker-src blob:; form-action 'none'; base-uri 'none'`;
 const noEnd = s => s.replace(/<\/script/gi, "<\\/script");
 const FRAME_BODY = {
+  "3d": s => scene3d(s),
   html: s => s,
   svg: s => `<style>body{display:grid;place-items:center;padding:12px;box-sizing:border-box}svg{max-width:100%;height:auto}</style>${s}`,
   mermaid: s => `<style>body{padding:12px}</style><pre class="mermaid">${esc(s)}</pre><script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"><\/script><script>window.mermaid ? (mermaid.initialize({ startOnLoad: false }), mermaid.run().catch(e => rioSays({ error: e.message || String(e) }))) : rioSays({ error: "The diagram tool couldn't be loaded. It needs the internet." })<\/script>`,
@@ -44,7 +45,7 @@ function artifactCard(a) {
     : code || a.kind === "code" ? el("div", { class: "md art-md", html: md("```" + (a.language || a.kind) + "\n" + source.replace(/```/g, "``\u200b`") + "\n```") })
     : artifactFrame(a.kind, source, a.title, says(big));
   const draw = () => view.replaceChildren(drawn(false));
-  const toggle = ["html", "svg", "mermaid", "react", "markdown"].includes(a.kind) ? el("button", { class: "btn sm", onclick: () => { code = !code; toggle.textContent = code ? "View" : "Code"; code ? view.replaceChildren(el("div", { class: "md art-md", html: md("```" + a.kind + "\n" + source.replace(/```/g, "``\u200b`") + "\n```") })) : draw(); } }, "Code") : null;
+  const toggle = ["html", "svg", "mermaid", "react", "markdown", "3d"].includes(a.kind) ? el("button", { class: "btn sm", onclick: () => { code = !code; toggle.textContent = code ? "View" : "Code"; code ? view.replaceChildren(el("div", { class: "md art-md", html: md("```" + a.kind + "\n" + source.replace(/```/g, "``\u200b`") + "\n```") })) : draw(); } }, "Code") : null;
   const card = el("div", { class: "art" }, el("div", { class: "art-head" }, el("span", { class: "nm grow" }, a.title), toggle,
     !isMember() && el("button", { class: "btn sm", title: "Save a copy in the PC's Downloads folder", onclick: () => api(url + "/save", { method: "POST", body: { title: a.title, language: a.language || "" } }).then(r => toast(`Saved to Downloads: ${r.name}`)).catch(e => toast(e.message, true)) }, "Save"),
     el("button", { class: "btn sm", onclick: () => { code = false; if (toggle) toggle.textContent = "Code";

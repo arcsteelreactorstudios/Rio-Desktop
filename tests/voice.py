@@ -14,7 +14,7 @@ import numpy as np
 import uvicorn
 from playwright.sync_api import sync_playwright
 
-from desktop import chats, config, engine, phone, providers, server, voice
+from desktop import chats, config, engine, local_models, phone, providers, server, voice
 
 providers.RUNTIME.start = providers.RUNTIME.ensure = lambda *a, **k: None
 providers.context_window = lambda *a: 0
@@ -52,7 +52,7 @@ if part == "pc":
         except ValueError:
             ok(f"refused: {name}", True)
     data = {"supertonic-3/a.bin": b"A" * 3000, "parakeet-v2/d/b.bin": b"B" * 5000}
-    keep = voice.FILES, voice.requests.get
+    keep = voice.FILES, local_models.requests.get
     voice.FILES = {k: (len(v), hashlib.sha256(v).hexdigest()) for k, v in data.items()}
     served = dict(data, **{"parakeet-v2/d/b.bin": b"X" * 5000})
 
@@ -72,7 +72,7 @@ if part == "pc":
         def iter_content(self, n):
             yield self.body
 
-    voice.requests.get = Reply
+    local_models.requests.get = Reply
 
     def fetch():
         voice.download()
@@ -84,7 +84,7 @@ if part == "pc":
     served.update(data)
     r = fetch()
     ok("trying again finishes it", r["ready"] and not r["error"] and r["done"] is None, r)
-    voice.FILES, voice.requests.get = keep
+    voice.FILES, local_models.requests.get = keep
 
 # ------------------------------------------------------------------ the page
 RATE = 16000
@@ -96,7 +96,7 @@ with open(mic, "wb") as f:                                   # speaks at 3 s and
     f.write(wav(np.concatenate([quiet, quiet, quiet, speech, np.zeros(int(RATE * 8.4)), speech, np.zeros(RATE * 60)])))
 
 heard, spoken, given = ["tell me LONG please", "and now SHORT"], [], []
-voice.ready = lambda: True
+voice._files.ready = lambda: True
 voice.warm_up = lambda: None
 voice.hear = lambda pcm: heard.pop(0) if heard else ""
 
