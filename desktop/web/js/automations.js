@@ -67,7 +67,7 @@ function newAutomation() {
     } catch (e) { toast(e.message, true); go.disabled = false; }
   };
   modal([modalHead("Teach a new automation"), el("div", { class: "m-content" }, field("Name", title), field("Explain the job", told, "As you would to a person: what to open, what to do, and how to tell it is done. With a video, this can stay short or empty."),
-    field("Show it in a video (optional)", file, "A screen recording works best; talk while you do it. RioFlow looks at a picture of every change and writes down what you say. Up to 30 minutes."),
+    field("Show it in a video (optional)", file, "A screen recording works best; talk while you do it. RioFlow looks at a picture of every change and writes down what you say. Up to 2 hours, however big the file is; it stays where it is."),
     field("Model", model, "For a video it has to be one that can see pictures."),
     el("label", { class: "check" }, code, "It may work with files, commands and apps (Code mode)")),
     el("div", { class: "m-foot" }, el("button", { class: "btn", onclick: automationsModal }, "Back"), go)], true);

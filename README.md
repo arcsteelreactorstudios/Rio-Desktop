@@ -14,7 +14,9 @@ can be used from your phone. You choose the AI model: a free one from Hugging Fa
   OpenAI-compatible server, or use keys for OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral, DeepSeek or xAI.
 - **Deep research.** Many searches at once, pages compared, sources linked. Add a screenshot of a website and RioFlow looks for the site it shows.
 - **Rewind.** Go back to any of your messages: the conversation, the files RioFlow changed with its own file tools, or both.
-- **Automations.** Teach RioFlow a job once, in words or with a screen recording. It asks when it is stuck, remembers what helped, and starts the job
+- **Knowledge.** Give RioFlow files or a website. The model reads every page, writes down what it says without menus and log-in pages, and connects
+  the things in it in a graph. Every chat can look things up there. A small search model (133 MB, optional) finds them by meaning.
+- **Automations.** Teach RioFlow a job once, in words or with a screen recording of up to 2 hours. It asks when it is stuck, remembers what helped, and starts the job
   by hand, at set times or when a program opens. A video needs a model that can see pictures, and a one-time download of Whisper (1.8 or 6.2 GB).
 - **Browser and desktop control.** A browser pane that you and RioFlow share, and Sky Wave, which lets RioFlow use the PC's screen after you allow it.
 - **Tools.** MCP servers, email, skills, scheduled tasks and tools that RioFlow makes for itself.

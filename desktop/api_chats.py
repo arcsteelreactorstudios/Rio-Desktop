@@ -173,6 +173,8 @@ def patch_chat(request: Request, cid: str, body: dict = Body(...)):
     if "title" in body:
         body["title"] = " ".join(str(body["title"]).split())[:80]
     changes = {k: body[k] for k in ("title", "provider", "model", "cwd", "effort") if body.get(k)}
+    if "title" in changes:
+        changes["titled"] = "user"
     if "next" in body:
         changes["next"] = None                               # the user closed the next-step box
     chat = engine.change_chat(cid, changes)

@@ -1,8 +1,14 @@
-"""The text of Word, Excel and PowerPoint files, for the Read tool. They are zip files with XML inside."""
+"""The text of documents, for the Read tool and the knowledge stacks. Word, Excel and PowerPoint files are zip files with XML
+inside. The pages of a PDF are drawn and read by Windows itself, so scanned ones work too."""
 from __future__ import annotations
 
+import base64
 import datetime as dt
+import json
+import os
 import re
+import subprocess
+import threading
 import zipfile
 from pathlib import Path
 from posixpath import join, normpath
@@ -171,3 +177,86 @@ def read(path: Path) -> str:
             return KINDS[path.suffix.lower()](z).strip()
     except (zipfile.BadZipFile, ET.ParseError):
         raise ValueError(f"{path.name} is damaged, protected with a password, or not really a {path.suffix} file") from None
+
+
+# ===================================================================== PDF
+PDF_PS = r"""
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
+$null = [Windows.Storage.Streams.InMemoryRandomAccessStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
+$null = [Windows.Data.Pdf.PdfDocument, Windows.Data.Pdf, ContentType = WindowsRuntime]
+$null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics, ContentType = WindowsRuntime]
+$null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
+$all = [WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 }
+$as = $all | Where-Object { $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1
+$do = $all | Where-Object { $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction' } | Select-Object -First 1
+function Wait-For($op, $type) { $t = $as.MakeGenericMethod($type).Invoke($null, @($op)); $null = $t.Wait(-1); $t.Result }
+$engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+if (-not $engine) { throw 'Windows has no text recognition for your languages' }
+$file = Wait-For ([Windows.Storage.StorageFile]::GetFileFromPathAsync($env:RIO_PDF)) ([Windows.Storage.StorageFile])
+$pdf = Wait-For ([Windows.Data.Pdf.PdfDocument]::LoadFromFileAsync($file)) ([Windows.Data.Pdf.PdfDocument])
+$most = [Windows.Media.Ocr.OcrEngine]::MaxImageDimension
+for ($i = 0; $i -lt $pdf.PageCount; $i++) {
+  $page = $pdf.GetPage($i)
+  $stream = New-Object Windows.Storage.Streams.InMemoryRandomAccessStream
+  $how = New-Object Windows.Data.Pdf.PdfPageRenderOptions
+  $zoom = [Math]::Min(2.6, ($most - 10) / [Math]::Max($page.Size.Width, $page.Size.Height))
+  $how.DestinationWidth = [uint32]($page.Size.Width * $zoom)
+  $null = $do.Invoke($null, @($page.RenderToStreamAsync($stream, $how))).Wait(-1)
+  $decoder = Wait-For ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+  $bitmap = Wait-For ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+  $result = Wait-For ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+  ConvertTo-Json -Compress @{ page = $i + 1; of = $pdf.PageCount; text = (@($result.Lines | ForEach-Object { $_.Text }) -join "`n") }
+  $bitmap.Dispose(); $stream.Dispose(); $page.Dispose()
+}
+"""
+
+
+def pdf(path: Path, cancel: threading.Event | None = None, progress=lambda done, total: None) -> str:
+    p = subprocess.Popen(["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", base64.b64encode(PDF_PS.encode("utf-16-le")).decode()],
+                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW,
+                         env={**os.environ, "RIO_PDF": str(path.resolve())})
+    out = []
+    try:
+        for line in p.stdout:
+            if not line.startswith(b"{"):
+                continue
+            page = json.loads(line.decode("utf-8", "replace"))
+            out.append(f"## Page {page['page']}\n{page['text']}")
+            progress(page["page"], page["of"])
+            if cancel and cancel.is_set():
+                return ""
+        if p.wait(20):
+            raise ValueError(f"{path.name} couldn't be opened. It may be damaged or protected with a password")
+    finally:
+        p.kill()
+        p.stdout.close()
+    return "\n\n".join(out)
+
+
+def text_of(path: Path, cancel: threading.Event | None = None, progress=lambda done, total: None) -> str:
+    """The text of any file that has some."""
+    kind = path.suffix.lower()
+    if kind == ".pdf":
+        return pdf(path, cancel, progress)
+    if kind in KINDS:
+        return read(path)
+    if kind in (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"):
+        from desktop import research
+        return "\n".join(x["text"] for x in research.picture_lines(path))
+    data = path.read_bytes()
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        text = data.decode("utf-16", "replace")
+    elif b"\0" in data[:4096]:
+        raise ValueError(f"{path.name} has no text that RioFlow can read")
+    else:
+        try:
+            text = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = data.decode("cp1252", "replace")
+    if kind in (".html", ".htm", ".xhtml"):
+        from desktop import site_reader
+        return site_reader.content(text)["text"]
+    return text

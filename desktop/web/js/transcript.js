@@ -34,7 +34,7 @@ const TOOL_LABEL = {
   BashOutput: "Shell output", KillShell: "Stop shell", run_python: "Python", web_search: "Web search", deep_search: "Research", find_website: "Find the website", look_at_page: "Look at a page", WebFetch: "Fetch",
   TodoWrite: "Plan", Agent: "Sub-agent", mcp_add_server: "Add MCP server", turn_on_kalibridge: "Turn on KaliBridge", mcp_remove_server: "Remove MCP server",
   mcp_list_servers: "MCP servers", mcp_server_tools: "Look up tools", mcp_use_tool: "Use a tool", Skill: "Read a skill", save_skill: "Save a skill", save_tool: "Make a tool", own_tool: "Own tool",
-  save_automation: "Save an automation", list_automations: "Automations", run_automation: "Run an automation", automation_learned: "Learn for next time",
+  save_automation: "Save an automation", list_automations: "Automations", run_automation: "Run an automation", automation_learned: "Learn for next time", search_knowledge: "Look in the knowledge",
   schedule_task: "Schedule task", list_tasks: "Scheduled tasks", delete_task: "Delete task", wake_me: "Wake up later", stop_agent: "Stop a helper", show_artifact: "Show", show_3d: "Show in 3D", make_picture: "Make a picture", ask_model: "Ask another model", check_pc: "Check the PC", smart_device: "Smart home", notify_user: "Message you",
   email_search: "Search email", email_read: "Read email", email_send: "Send email", browser_navigate: "Browse", browser_snapshot: "Look at page", browser_click: "Click",
   browser_type: "Type", browser_press_key: "Press key", browser_scroll: "Scroll", browser_read_text: "Read page",
@@ -96,6 +96,7 @@ function category(n) {
   if (n === "save_tool") return "newtool";
   if (n === "own_tool") return "owntool";
   if (n === "automation_learned") return "learned";
+  if (n === "search_knowledge") return "know";
   if (n.includes("_automation")) return "autos";
   if (n === "wake_me") return "wake";
   if (["show_artifact", "show_3d", "make_picture"].includes(n)) return "show";
@@ -144,6 +145,7 @@ function pastSummary(calls) {
       case "expert": return "asked another model";
       case "pc": return "checked the PC";
       case "home": return `used ${[...new Set(cs.map(c => c.args.device))].join(" and ")}`;
+      case "know": return "looked in the knowledge";
       case "learned": return "kept something for next time";
       case "autos": return "looked after your automations";
       case "wake": return "set a time to go on";

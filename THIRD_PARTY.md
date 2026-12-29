@@ -13,6 +13,8 @@ RioFlow's own code is under the [MIT licence](LICENSE). It builds on the work be
   through sherpa-onnx and ONNX Runtime. Look at the model pages for their terms.
 - Automations taught with a video: OpenAI's [Whisper large-v3](https://huggingface.co/openai/whisper-large-v3), in the
   [sherpa-onnx version](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-large-v3), downloaded only when it is needed.
+- Knowledge: BAAI's [bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) (MIT) finds things by meaning, downloaded only when
+  the user agrees.
 - 3D diagrams: [three.js](https://github.com/mrdoob/three.js) (MIT), loaded from jsDelivr when one is shown.
 - Pictures are made by [Pollinations](https://pollinations.ai) with the user's own key.
 - sherpa-onnx contains [eSpeak NG](https://github.com/espeak-ng/espeak-ng), which is under the GPL, version 3 or later. So the installed program

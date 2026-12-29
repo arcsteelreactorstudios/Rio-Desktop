@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import uvicorn
 
-from desktop import automations, catalogue, config, devices, engine, pc, people, phone, server, startup, tasks, tray
+from desktop import automations, catalogue, config, devices, engine, knowledge, pc, people, phone, server, startup, tasks, tray
 from desktop.kalibridge import KALI
 from desktop.mcp import HUB
 from desktop.runtime import RUNTIME
@@ -43,19 +43,43 @@ class WindowApi:
         return picked[0] if picked else None
 
 
-def _allow_microphone(window, url: str):
-    """Voice mode asks for the microphone only after a click on its button; Windows' own privacy switch still counts."""
+NOT_IN_MENU = {"back", "forward", "reload", "saveAs", "print", "share", "webCapture", "webSelect", "inspectElement", "openLinkInNewWindow", "createQrCode",
+               "saveLinkAs", "moreTools", "readAloud", "translate", "castMedia", "viewSource", "sendTabToSelf", "collections"}
+
+
+def _set_up_page(url: str):
+    """The right-click menu of a text field: corrections for a typo, cut, copy and paste. Elsewhere only what copies something.
+    And the microphone: voice mode asks for it only after a click on its button; Windows' own privacy switch still counts."""
     from Microsoft.Web.WebView2.Core import CoreWebView2PermissionKind, CoreWebView2PermissionState
-    from System import Action
+    from webview.platforms.edgechromium import EdgeChrome
 
     def asked(_, args):
         if args.PermissionKind == CoreWebView2PermissionKind.Microphone and str(args.Uri).startswith(url):
             args.State = CoreWebView2PermissionState.Allow
 
-    def hook():
-        window.native.browser.webview.CoreWebView2.PermissionRequested += asked
+    def menu(_, args):
+        try:
+            target, items = args.ContextMenuTarget, args.MenuItems
+            if not (target.IsEditable or target.HasSelection or target.HasLinkUri or target.HasSourceUri):
+                args.Handled = True                      # nothing to do here: no menu
+                return
+            for i in range(items.Count - 1, -1, -1):
+                if items[i].Name in NOT_IN_MENU:
+                    items.RemoveAt(i)
+        except Exception as exc:                         # better the whole menu than none
+            print(f"menu: {type(exc).__name__}: {exc}", flush=True)
 
-    window.native.Invoke(Action(hook))
+    browser = EdgeChrome.load_url
+
+    def load_url(self, address):                         # before the first page: the menu setting counts from the next page on
+        page = self.webview.CoreWebView2
+        page.PermissionRequested += asked
+        page.ContextMenuRequested += menu
+        page.Settings.AreDefaultContextMenusEnabled = True
+        EdgeChrome.load_url = browser
+        browser(self, address)
+
+    EdgeChrome.load_url = load_url
 
 
 def _single_instance() -> bool:
@@ -94,6 +118,7 @@ def main():
     catalogue.after_restart()
     HUB.start_all()
     automations.after_restart()
+    knowledge.after_restart()
     tasks.start()
     pc.start()
     if phone.key() or devices.public() or people.public():        # a phone, another computer or another person
@@ -115,7 +140,7 @@ def main():
             api._window = webview.create_window("RioFlow", url, width=1440, height=920, min_size=(900, 600),
                                                background_color="#1b1c1e", js_api=api, text_select=True,
                                                hidden=startup.FLAG in sys.argv)
-            api._window.events.loaded += lambda: _allow_microphone(api._window, url.split("#")[0])
+            api._window.events.initialized += lambda: _set_up_page(url.split("#")[0])
             icon = tray.Tray(api._window)          # closing the window hides it; RioFlow goes on working
             if startup.FLAG in sys.argv:
                 startup.run(icon.notify)

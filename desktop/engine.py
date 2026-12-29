@@ -15,7 +15,7 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
-from desktop import chats, compaction, config, guard, identity, learn, local_server, people, providers, tools, undo
+from desktop import chats, compaction, config, guard, identity, learn, local_server, people, providers, titles, tools, undo
 from desktop.chats import (EFFORTS, effort_of, load_chat, mode_of, new_chat, parse_args, repair, save_chat, save_picture,
                            unanswered)
 from desktop.compaction import context_of, for_model, is_full, shrink, too_long
@@ -433,8 +433,9 @@ def _deliver(chat: dict, item: dict) -> dict:
     """Put a waiting message into the chat; returns the event that shows it."""
     chat["next"] = None                                      # the last next-step box is answered or out of date
     if chat["title"] == "New chat":
-        chat["title"] = (item["text"].strip().splitlines() or
-                         ["Picture" if item.get("images") else "New chat"])[0][:60] or "New chat"
+        chat["title"] = titles.first_line(item["text"], bool(item.get("images")))
+        if not item["from"]:
+            chat["titled"] = "first"                         # the model gives it a real name later
     if item["from"]:
         chat["messages"].append(_peer_message(item))
         return {"type": "peer", "id": item["id"], "from": item["from"], "text": item["text"]}

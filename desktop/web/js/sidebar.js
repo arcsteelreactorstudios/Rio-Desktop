@@ -10,6 +10,8 @@ async function refreshState() {
   $("#offline").classList.toggle("hidden", missed < 2);
   if (!st) return;
   S.state = st;
+  const open = S.chat && st.chats.find(c => c.id === S.chat.id);              // RioFlow names a chat after its first reply
+  if (open && open.title !== S.chat.title && document.activeElement !== $("#chatTitle")) { S.chat.title = open.title; $("#chatTitle").textContent = open.title; }
   document.body.classList.toggle("member", isMember());
   if (!S.draft.model) Object.assign(S.draft, st.default_model);
   if (!S.draft.cwd) S.draft.cwd = st.settings.default_cwd;
@@ -28,6 +30,7 @@ async function refreshState() {
   drawn = now;
   renderSidebar(); renderAll();
   $("#autoCount").textContent = st.automations.length || "";
+  $("#knowCount").textContent = st.knowledge.length || "";
   $("#taskCount").textContent = st.tasks.filter(t => t.on).length || "";
   const need = st.chats.filter(c => c.waiting).length;
   $("#agentCount").textContent = need ? `${need} ${need === 1 ? "needs" : "need"} you` : st.chats.filter(c => c.active).length || "";

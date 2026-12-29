@@ -599,3 +599,13 @@ def _anthropic_turn(provider, model, system, messages, tools, cancel, effort="me
     if calls and final.stop_reason != "refusal":
         msg["tool_calls"] = calls
     return msg
+
+
+def answer(provider: dict, model: str, system: str, messages: list[dict], schemas: list, cancel: threading.Event, effort: str = "medium") -> str:
+    """The whole text of one reply, for the app's own questions to a model."""
+    gen = stream_turn(provider, model, system, messages, schemas, cancel, effort)
+    while True:
+        try:
+            next(gen)
+        except StopIteration as stop:
+            return (stop.value.get("content") or "").strip()

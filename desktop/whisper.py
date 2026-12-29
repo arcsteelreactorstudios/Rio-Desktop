@@ -84,16 +84,17 @@ def parts(sound) -> list[tuple[int, int]]:
     return out
 
 
-def write_down(pcm: Path, cancel: threading.Event, progress=lambda done, total: None) -> list[dict]:
-    """[{"at": seconds, "to": seconds, "text"}] for a file of 16 kHz, 16-bit mono sound."""
+def write_down(pcm: Path, cancel: threading.Event, progress=lambda done, total, said: None, said=(), done: int = 0) -> list[dict]:
+    """[{"at": seconds, "to": seconds, "text"}] for a file of 16 kHz, 16-bit mono sound. said, done: what an earlier try already
+    wrote down, and how many parts that were."""
     import numpy as np
     sound = np.fromfile(pcm, dtype="<i2").astype(np.float32) / 32768
-    said, cuts = [], parts(sound)
+    said, cuts = list(said), parts(sound)
     with WHISPER as whisper:
-        for i, (start, end) in enumerate(cuts):
+        for i, (start, end) in list(enumerate(cuts))[done:]:
             if cancel.is_set():
                 break
-            progress(i, len(cuts))
+            progress(i, len(cuts), said)
             piece = sound[start:end]
             if len(piece) < RATE // 5 or float(np.sqrt(np.square(piece).mean())) < SILENT:
                 continue

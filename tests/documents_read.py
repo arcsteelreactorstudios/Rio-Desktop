@@ -67,7 +67,16 @@ ok("PowerPoint: slides in order", 0 < t.index("text 1") < t.index("text 2") < t.
 (W / "bad.docx").write_bytes(b"nope")
 ok("a damaged file is explained", "damaged" in read("bad.docx"), read("bad.docx"))
 (W / "d.pdf").write_bytes(b"%PDF-1.4 text only")
-ok("PDF is refused, not shown as rubbish", "binary" in read("d.pdf"), read("d.pdf"))
+ok("a damaged PDF is explained", "damaged" in read("d.pdf"), read("d.pdf"))
+page = b"BT /F1 40 Tf 60 600 Td (Goats eat hay) Tj ET"
+parts, pdf, at = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+                  b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
+                  b"<</Length %d>>stream\n" % len(page) + page + b"\nendstream", b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"], b"%PDF-1.4\n", []
+for i, part in enumerate(parts, 1):
+    at.append(len(pdf))
+    pdf += b"%d 0 obj" % i + part + b"endobj\n"
+(W / "e.pdf").write_bytes(pdf + b"xref\n0 6\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % x for x in at) + b"trailer<</Size 6/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF" % len(pdf))
+ok("a PDF is read", "Goats eat hay" in read("e.pdf"), read("e.pdf"))
 ok("Write doesn't make a broken Word file", "would not open" in tools.run(ctx, "Write", {"file_path": "new.docx", "content": "x"})[0] and not (W / "new.docx").exists())
 documents.BIGGEST = 50
 ok("a file that unpacks to too much is refused", "too big" in read("a.docx"))

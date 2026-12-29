@@ -46,6 +46,8 @@ broken = []                                                    # a batch of pict
 def fake(provider, model, system, messages, tools_, cancel, effort="medium"):
     last = messages[-1]
     yield "x"
+    if "Give this chat a name" in last["content"]:
+        return {"role": "assistant", "content": "A made-up name"}
     if last["content"].startswith("[RioFlow app: this is not") and "This run of the automation" in last["content"]:
         backs.append(last["content"])
         return {"role": "assistant", "content": "Sure: " + json.dumps(back)}
@@ -220,6 +222,32 @@ except ValueError:
     kept = False
 ok("orders from a web page aren't kept", not kept)
 config.update(injection_guard=False)
+# a video of an hour: going on in the middle of the sound, and notes that are more than the model can hold
+pcm = H / "long.pcm"
+np.random.default_rng(1).normal(0, 3000, 16000 * 100).astype("<i2").tofile(pcm)
+whisper.WHISPER.model = None
+stop_at, steps_ = threading.Event(), []
+
+
+def halfway(done, total, said):
+    steps_.append((done, total, list(said)))
+    if done == 1:
+        stop_at.set()
+
+
+first = whisper.write_down(pcm, stop_at, halfway)
+rest = whisper.write_down(pcm, threading.Event(), said=steps_[-1][2], done=steps_[-1][0])
+whole = whisper.write_down(pcm, threading.Event())
+ok("the sound goes on where it was stopped", len(first) == 2 and rest == whole and len(whole) == steps_[0][1] >= 4, (len(first), len(rest), len(whole)))
+asked = []
+real_answer, real_window = providers.answer, providers.context_window
+providers.context_window = lambda *a: 8000
+providers.answer = lambda p, m, system, messages, *a, **k: asked.append(messages[0]["content"]) or "short"
+fitted = automations._that_fit({}, "m", "", [f"note {i} " + "x" * 900 for i in range(60)], 0, threading.Event())
+ok("notes of a long video are shortened until they fit, none is left out", len(fitted) < 16000 and all(any(f"note {i} " in a for a in asked) for i in range(60)), (len(fitted), len(asked)))
+providers.context_window = real_window
+ok("notes that fit stay as they are", automations._that_fit({}, "m", "", ["a", "b"], 0, threading.Event()) == "a\n\nb")
+providers.answer = real_answer
 ok("other people have no access", not any(people.may(m, p) for m, p in (("GET", f"/api/automations/{aid}"), ("POST", f"/api/automations/{aid}/run"), ("POST", "/api/automations"), ("GET", "/api/whisper"))))
 ok("tools: not for helpers and other people", not {"run_automation", "save_automation", "smart_device"} & (set(tools.MEMBER_TOOLS) | {t["function"]["name"] for t in tools.schemas_for(other, True, "code")}))
 c.delete(f"/api/automations/{cats['id']}"); c.delete(f"/api/automations/{aid}")

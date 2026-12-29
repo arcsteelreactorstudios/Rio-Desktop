@@ -20,6 +20,7 @@ TESTS = {                                      # name: arguments ({h}: its RioFl
     "catalogue": ["{h}", "{o}"], "growing": ["{h}"], "people": ["{h}", "{o}"], "kali_on": ["{h}"], "rewind": ["{h}", "{o}"], "first_model pc": ["{h}", "pc", "{o}"], "first_model phone": ["{h}", "phone", "{o}"], "companion": ["{h}", "{o}"],
     "browser_pane pc": ["{h}", "pc", "{o}"], "browser_pane phone": ["{h}", "phone", "{o}"],
     "automations": ["{h}"], "scene": ["{h}", "{o}"], "pc_and_home": ["{h}"], "automation_screen pc": ["{h}", "pc", "{o}"], "automation_screen phone": ["{h}", "phone", "{o}"],
+    "knowledge": ["{h}"], "knowledge_screen pc": ["{h}", "pc", "{o}"], "knowledge_screen phone": ["{h}", "phone", "{o}"],
     "screens pc": ["{h}", "pc", "{o}"], "screens phone": ["{h}", "phone", "{o}"],
 }
 

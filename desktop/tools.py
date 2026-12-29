@@ -36,7 +36,7 @@ from desktop.kalibridge import KALI
 from desktop.mcp import HUB
 from desktop.skywave import SKY
 
-from desktop import artifacts, chats, documents, identity, mail, memory, own_tools, research, skills, undo
+from desktop import artifacts, chats, documents, identity, knowledge, mail, memory, own_tools, research, skills, undo
 GIT_BASH = next((p for p in [r"C:\Program Files\Git\bin\bash.exe", r"C:\Program Files (x86)\Git\bin\bash.exe"]
                  if os.path.exists(p)), shutil.which("bash"))
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -80,11 +80,11 @@ def t_read(ctx, file_path, offset=None, limit=None, pages=None):
         return {"error": f"{path} is a directory; use Bash (ls) or Glob to list it"}
     if path.suffix.lower() in PICTURE_FILES:
         return _picture(ctx, path)
-    if path.suffix.lower() in documents.KINDS:
-        lines = documents.read(path).splitlines()
+    if path.suffix.lower() in documents.KINDS or path.suffix.lower() == ".pdf":
+        lines = documents.text_of(path).splitlines()
     else:
         data = path.read_bytes()
-        if b"\x00" in data[:4096] or data[:5] == b"%PDF-":
+        if b"\x00" in data[:4096]:
             return {"error": f"{path.name} is a binary file ({len(data)} bytes); it cannot be read as text"}
         lines = data.decode("utf-8", errors="replace").splitlines()
     start = max(int(offset or 1), 1)
@@ -620,6 +620,14 @@ def t_notify(ctx, message, needs_answer=False):
     return {"sent": True}
 
 
+def t_search_knowledge(ctx, question="", stack="", page=None):
+    if page:
+        got = knowledge.page(int(page))
+        return {"title": got["title"], "source": got["source"], "notes": _clip(got["notes"] or got["text"], 11000)}
+    got = knowledge.search(question, knowledge.find_stack(stack) if stack else "")
+    return {"found": got["found"], "connections": got["connections"]} if got["found"] else {"found": [], "note": "Nothing about this in the knowledge stacks. Say so if you answer from elsewhere."}
+
+
 def t_recall(ctx, query):
     """Facts, and the user's other chats that mention it."""
     who = _who(ctx)
@@ -1000,6 +1008,11 @@ SKY_TOOLS = {
 }
 for _n, (_s, _f) in SKY_TOOLS.items():
     tool(_s, _f)
+tool(_fn("search_knowledge", "Look something up in what the user had you read: files and whole websites, in stacks. Use it before you answer or build anything "
+         "that a stack could cover, and go by it rather than by what you remember. It gives the best passages with their source, and how the things in them are "
+         "connected. Name the source in your answer. Search again with other words if it doesn't fit.",
+         {"question": {**S, "description": "what you want to know, as a full question with the exact names"}, "stack": {**S, "description": "only in this stack"},
+          "page": {**I, "description": "instead of a question: the number of a page from an earlier result, to read all about it"}}), t_search_knowledge)
 BROWSER_TOOLS = {n for n in TOOLS if n.startswith("browser_")}
 
 
@@ -1031,6 +1044,8 @@ def _connected(mode: str, chat_id: str = "") -> list[dict]:
         out.append(TOOLS["make_picture"][0])
     if config.load()["expert_model"]:
         out.append(TOOLS["ask_model"][0])
+    if stacks := knowledge.for_tool():
+        out.append(_with_list("search_knowledge", "The stacks:", stacks))
     if home := smart_home.connected():
         out.append(_with_list("smart_device", "Connected:", {d["name"]: smart_home.CAN[d["kind"]] for d in home}))
     if chat_id and automations.of_chat(chat_id):
@@ -1052,7 +1067,7 @@ def schemas_for(chat_id: str, sub_agent: bool = False, mode: str = "code") -> li
         return [TOOLS[n][0] for n in MEMBER_TOOLS]
     if mode == "chat":
         return [TOOLS[n][0] for n in CHAT_TOOLS if n in TOOLS] + _connected(mode, chat_id)
-    names = [n for n in TOOLS if n not in ("request_code_mode", "mcp_server_tools", "mcp_use_tool", "turn_on_kalibridge", "Skill", "own_tool", "automation_learned", "make_picture", "ask_model", "smart_device", *EMAIL_TOOLS)
+    names = [n for n in TOOLS if n not in ("request_code_mode", "mcp_server_tools", "mcp_use_tool", "turn_on_kalibridge", "Skill", "own_tool", "automation_learned", "make_picture", "ask_model", "smart_device", "search_knowledge", *EMAIL_TOOLS)
              and not (n in SKY_TOOLS and not SKY.is_on(chat_id))]
     if SKY.is_on(chat_id):
         names.remove("request_sky_wave")
@@ -1066,7 +1081,7 @@ def schemas_for(chat_id: str, sub_agent: bool = False, mode: str = "code") -> li
 # Everything else runs one after another, in the order the model wrote them, so a test run
 # never starts before the file it tests is written.
 CONCURRENT = {"Read", "Glob", "Grep", "BashOutput", "web_search", "deep_search", "find_website", "look_at_page", "WebFetch", "calculator",
-              "get_current_datetime", "get_weather", "recall_memory", "mcp_list_servers",
+              "get_current_datetime", "get_weather", "recall_memory", "search_knowledge", "mcp_list_servers",
               "browser_snapshot", "browser_read_text", "desktop_snapshot", "Agent",
               "list_chats", "read_chat", "mcp_server_tools", "Skill", "check_pc", "list_tasks", "list_automations", "email_search", "email_read"}
 

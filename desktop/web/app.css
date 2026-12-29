@@ -40,7 +40,7 @@ body.sky-on .app { height: calc(100vh - 40px); }
 .mode-toggle button.on { background: var(--bg-hover); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
 .mode-toggle button.on .ic { color: var(--accent); }
 body.mode-chat #togglePane, body.mode-chat #pane { display: none; }
-body.member :is(#modeToggle, #openAgents, #openTasks, #openCatalogue, #openAutomations) { display: none; }        /* not the admin: desktop/web/js/people.js */
+body.member :is(#modeToggle, #openAgents, #openTasks, #openCatalogue, #openAutomations, #openKnowledge) { display: none; }        /* not the admin: desktop/web/js/people.js */
 .person .top { flex-wrap: wrap; }
 .ap-brief { max-height: 260px; overflow: auto; margin-top: 8px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line-soft); border-radius: 8px; font-size: 13.5px; }
 .nav-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 9px; color: var(--text-2); text-align: left; }
@@ -550,3 +550,10 @@ textarea.ask-in { min-height: 150px; max-height: 45vh; resize: vertical; }
 .meet > .meet-get { width: calc(100% - 28px); max-width: 720px; margin: 0 auto 6px; padding: 8px 12px; } .meet-get .grow { min-width: 0; overflow-wrap: anywhere; }
 .cat-bar { height: 5px; margin-top: 10px; border-radius: 4px; background: var(--bg-input); overflow: hidden; } .cat-bar i { display: block; height: 100%; background: var(--accent); }
 .cat-acts { display: flex; gap: 8px; align-items: center; margin-left: auto; }
+
+/* ---------------------------------------------------------------- knowledge */
+.k-link { color: var(--accent); text-align: left; padding: 0; overflow-wrap: anywhere; } .k-link:hover { text-decoration: underline; }
+.k-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; margin-top: 4px; max-height: 260px; overflow-y: auto; }
+.k-pages { margin: 8px 0; padding-left: 20px; max-height: 300px; overflow-y: auto; } .k-pages li { margin: 3px 0; overflow-wrap: anywhere; }
+.k-graph { width: 100%; height: min(52vh, 460px); display: block; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-side); touch-action: none; cursor: grab; }
+.k-about { margin-top: 12px; min-height: 60px; }

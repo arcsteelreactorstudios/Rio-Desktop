@@ -23,8 +23,8 @@ from desktop.prompts import system_prompt
 
 DIR = config.HOME / "automations"
 AT_ONCE = 8                                    # pictures the model looks at in one go
-MOST_PICTURES = 300                            # of one video; the page keeps those where the most changed
-LONGEST = 30 * 60                              # seconds of video
+MOST_PICTURES = 2400                           # of one video: 20 for each minute, spread over all of it (js/video.js)
+LONGEST = 2 * 3600                             # seconds of video
 MOST_FIXES = 60
 _lock = threading.RLock()
 _studies: dict[str, threading.Event] = {}      # id -> set to stop looking at its video
@@ -256,7 +256,7 @@ def look_back(cid: str, cancel: threading.Event) -> int:
     if any(m["role"] == "tool" for m in new) or any(m["role"] == "user" and not m.get("from") for m in new):
         known = "\n".join(f"- When: {f['problem']} Do: {f['fix']}" for f in auto["fixes"]) or "(nothing yet)"
         known += f"\nSteps:\n{auto['steps'] or '(none written yet)'}"
-        answer = _ask(config.get_provider(chat["provider"]), chat["model"], system_prompt(chat), [*for_model(messages), {"role": "user", "content": LOOK_BACK.format(known=known)}],
+        answer = providers.answer(config.get_provider(chat["provider"]), chat["model"], system_prompt(chat), [*for_model(messages), {"role": "user", "content": LOOK_BACK.format(known=known)}],
                       tools.schemas_for(cid, False, mode_of(chat)), cancel, effort_of(chat))
         if cancel.is_set():
             raise providers.Cancelled()
@@ -287,15 +287,6 @@ def _json(answer: str) -> dict:
     except ValueError:
         got = {}
     return got if isinstance(got, dict) else {}
-
-
-def _ask(provider: dict, model: str, system: str, messages: list[dict], schemas: list, cancel: threading.Event, effort: str = "medium") -> str:
-    gen = providers.stream_turn(provider, model, system, messages, schemas, cancel, effort)
-    while True:
-        try:
-            next(gen)
-        except StopIteration as stop:
-            return (stop.value.get("content") or "").strip()
 
 
 # ===================================================================== a video: taking it in
@@ -427,6 +418,32 @@ def _words(said: list[dict], start: float = 0, end: float = float("inf")) -> str
     return "\n".join(f"[{_clock(s['at'])}-{_clock(s['to'])}] {s['text']}" for s in said if s["to"] >= start and s["at"] <= end) or "(nothing)"
 
 
+SHORTER = """{goal}These are your notes about one part of the video, in order:
+{notes}
+
+Write them again, shorter: put together what repeats, and leave out what only describes the screen. Keep every step in its order, and every exact name, path, value and reason. Write only the notes."""
+
+
+def _that_fit(provider: dict, model: str, goal: str, notes: list[str], other: int, cancel: threading.Event) -> str:
+    """The notes as one text. Those of a long video can be more than the model can hold: then it shortens them part by part."""
+    room = providers.context_window(provider, model) * 2 - other          # characters, with space left for thinking and the answer
+    while room > 0 and len(notes) > 1 and sum(map(len, notes)) > max(room, 8000):
+        most, groups = max(8000, min(room, 40_000)), [[]]
+        for note in notes:
+            if groups[-1] and sum(map(len, groups[-1])) + len(note) > most:
+                groups.append([])
+            groups[-1].append(note)
+        shorter = []
+        for group in groups:
+            shorter.append(providers.answer(provider, model, WATCHER, [{"role": "user", "content": SHORTER.format(goal=goal, notes="\n\n".join(group))}], [], cancel))
+            if cancel.is_set():
+                raise providers.Cancelled()
+        if not all(shorter) or sum(map(len, shorter)) > .9 * sum(map(len, notes)):
+            break
+        notes = shorter
+    return "\n\n".join(notes)
+
+
 def _watch(aid: str, cancel: threading.Event):
     title = ""
     try:
@@ -436,7 +453,8 @@ def _watch(aid: str, cancel: threading.Event):
             if _sound(aid).exists():
                 while (here := whisper.arriving()) and not cancel.wait(1):
                     _study(aid, doing="downloading", done=here["done"], total=here["size"])
-                said = whisper.write_down(_sound(aid), cancel, lambda done, total: _study(aid, doing="listening", done=done, total=total))
+                said = whisper.write_down(_sound(aid), cancel, lambda done, total, said: _study(aid, doing="listening", done=done, total=total, said=list(said), parts=done),
+                                          study["said"], study.get("parts", 0))
                 if cancel.is_set():
                     raise providers.Cancelled()
                 study = _study(aid, said=said, heard=True)
@@ -449,7 +467,7 @@ def _watch(aid: str, cancel: threading.Event):
         groups = [pictures[i:i + AT_ONCE] for i in range(0, len(pictures), AT_ONCE)]
         for i, group in list(enumerate(groups))[len(study["notes"]):]:
             study = _study(aid, doing="watching", done=i * AT_ONCE, total=len(pictures))
-            note = _ask(provider, model, WATCHER, [{"role": "user", "images": [f"{aid}/{p['file']}" for p in group], "content": WATCH.format(
+            note = providers.answer(provider, model, WATCHER, [{"role": "user", "images": [f"{aid}/{p['file']}" for p in group], "content": WATCH.format(
                 goal=goal, first=i * AT_ONCE + 1, last=i * AT_ONCE + len(group), count=len(pictures), times=", ".join(f"{p['at']:g}" for p in group),
                 said=_words(said, group[0]["at"] - 2, (groups[i + 1][0]["at"] if i + 1 < len(groups) else LONGEST) + 2), notes="\n\n".join(study["notes"])[-6000:] or "(none yet)")}], [], cancel)
             if cancel.is_set():
@@ -458,9 +476,10 @@ def _watch(aid: str, cancel: threading.Event):
                 raise RuntimeError("The model gave no answer to some of the pictures.")
             study = _study(aid, notes=[*study["notes"], f"[{_clock(group[0]['at'])}-{_clock(group[-1]['at'])}] {note[:4000]}"])
         _study(aid, doing="writing", done=len(pictures), total=len(pictures))
+        notes = _that_fit(provider, model, goal, study["notes"], len(_words(said)), cancel)
         old = get(aid)["steps"]
-        steps = _ask(provider, model, WATCHER, [{"role": "user", "content": STEPS.format(
-            goal=goal, notes="\n\n".join(study["notes"]), said=_words(said), old=f"The steps as you knew them before this video (keep what the video doesn't change):\n{old}\n\n" if old else "")}], [], cancel)
+        steps = providers.answer(provider, model, WATCHER, [{"role": "user", "content": STEPS.format(
+            goal=goal, notes=notes, said=_words(said), old=f"The steps as you knew them before this video (keep what the video doesn't change):\n{old}\n\n" if old else "")}], [], cancel)
         if cancel.is_set():
             raise providers.Cancelled()
         if len(steps) < 20:

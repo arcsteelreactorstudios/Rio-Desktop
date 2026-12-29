@@ -48,11 +48,12 @@ def _wanted(who: str) -> bool:
 def later(chat_id: str):
     """A reply in this chat is finished."""
     global _worker
-    from desktop import automations            # it imports the engine, which imports this module
-    if config.ATTACH or not (_wanted(owner(chat_id) or "") or automations.of_chat(chat_id)):
+    from desktop import automations, titles    # they import the engine, which imports this module
+    unnamed = titles.due(load_chat(chat_id))
+    if config.ATTACH or not (unnamed or _wanted(owner(chat_id) or "") or automations.of_chat(chat_id)):
         return
     with _wake:
-        _todo[chat_id] = time.time() + QUIET
+        _todo[chat_id] = time.time() + (min(QUIET, 2) if unnamed else QUIET)
         if not _worker:
             _worker = threading.Thread(target=_work, daemon=True, name="learn")
             _worker.start()
@@ -82,7 +83,13 @@ def _work():
                     cancel.set()
         threading.Thread(target=watch, daemon=True).start()
         try:
-            from desktop import automations
+            from desktop import automations, titles
+            try:
+                titles.name(cid, cancel)
+            except providers.Cancelled:
+                raise
+            except Exception as exc:           # it keeps its name until the next reply
+                print(f"no name for a chat: {type(exc).__name__}", flush=True)
             automations.look_back(cid, cancel)
             if _wanted(owner(cid) or ""):
                 look(cid, cancel)
@@ -155,12 +162,7 @@ def look(cid: str, cancel: threading.Event) -> int:
 
 
 def _answer(provider, chat, system, messages, schemas, cancel) -> str:
-    gen = providers.stream_turn(provider, chat["model"], system, messages, schemas, cancel, effort_of(chat))
-    while True:
-        try:
-            next(gen)
-        except StopIteration as stop:
-            return stop.value.get("content") or ""
+    return providers.answer(provider, chat["model"], system, messages, schemas, cancel, effort_of(chat))
 
 
 def _fine(text) -> str:

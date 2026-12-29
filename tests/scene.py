@@ -56,10 +56,15 @@ with sync_playwright() as p:
     end = time.time() + 25
     while time.time() < end and sum(bool(f.query_selector("canvas")) for f in g.frames[1:]) < 2:
         g.wait_for_timeout(200)
-    g.wait_for_timeout(1500)
     drawn = [f for f in g.frames[1:] if f.query_selector("canvas")]
     ok("both are drawn", len(drawn) == 2, [f.evaluate("document.body.innerText.slice(0, 200)") for f in g.frames[1:]])
-    ok("the names are there, and stay text", drawn and "Hidden </script>" in drawn[0].evaluate("[...document.querySelectorAll('.lbl')].map(l => l.textContent).join('|')"))
+    names, first = "", g.query_selector("iframe")               # a browser draws a diagram only while it is in view
+    end = time.time() + 20
+    while time.time() < end and "Hidden </script>" not in names:
+        first.scroll_into_view_if_needed()
+        g.wait_for_timeout(200)
+        names = first.content_frame().evaluate("[...document.querySelectorAll('.lbl')].map(l => l.textContent).join('|')")
+    ok("the names are there, and stay text", "Hidden </script>" in names, names)
     ok("no errors", not errs, errs)
     for i, el in enumerate(g.query_selector_all("iframe")):
         el.scroll_into_view_if_needed(); g.wait_for_timeout(300); el.screenshot(path=f"{O}/scene{i}.png")

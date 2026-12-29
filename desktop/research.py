@@ -79,7 +79,7 @@ def _read(urls: list[str], public_only: bool, enough=lambda pages: False, done=l
     return pages
 
 
-def _browse(urls: list[str], picture: bool = False) -> dict[str, dict]:
+def _browse(urls: list[str], picture: bool = False, html: bool = False) -> dict[str, dict]:
     from playwright.sync_api import Error, sync_playwright
     out = {}
     try:
@@ -97,6 +97,8 @@ def _browse(urls: list[str], picture: bool = False) -> dict[str, dict]:
                     except Error:
                         pass                   # some pages never stop loading
                     out[url] = {"title": page.title(), "text": " ".join(page.evaluate("document.body ? document.body.innerText : ''").split())[:60_000]}
+                    if html:
+                        out[url].update(html=page.content(), url=page.url)
                     if picture:
                         out[url]["picture"] = page.screenshot(type="jpeg", quality=80)
                 except Error as exc:

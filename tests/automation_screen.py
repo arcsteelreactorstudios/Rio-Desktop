@@ -35,6 +35,8 @@ plan = []
 def fake(provider, model, system, messages, tools_, cancel, effort="medium"):
     last = messages[-1]
     yield "x"
+    if "Give this chat a name" in last["content"]:
+        return {"role": "assistant", "content": "A made-up name"}
     if system.startswith("You watch a video"):
         looks.append(last)
         time.sleep(.3)
@@ -116,9 +118,27 @@ with sync_playwright() as pw:
     g.goto(f"http://127.0.0.1:{port}/#t={server.TOKEN}")
     g.wait_for_selector("#input")
     film = Path(H, "lesson.webm")
-    film.write_bytes(base64.b64decode(g.evaluate(RECORD)))
+    for _ in range(8):                                       # a busy PC leaves gaps in the sound while it records
+        film.write_bytes(base64.b64decode(g.evaluate(RECORD)))
+        lasts = g.evaluate("""async data => (await new OfflineAudioContext(1, 1, 16000).decodeAudioData(Uint8Array.from(atob(data), c => c.charCodeAt(0)).buffer)).duration""", base64.b64encode(film.read_bytes()).decode())
+        if lasts > 3.75:
+            break
+    ok("the made-up recording is complete", lasts > 3.75, lasts)
     if small and not g.locator("#openAutomations").is_visible():
         g.click("#sideToggle") if g.locator("#sideToggle").count() else g.evaluate("document.body.classList.add('side-open')")
+    big = g.evaluate("""async data => {                       // a file too big to open at once is played for its sound
+      const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0)), file = new File([bytes], "a.webm"), whole = new Int16Array(await videoSound(file));
+      VIDEO.big = 1000; const none = await videoSound(file); VIDEO.big = 1e9;
+      const v = document.createElement("video"); v.src = URL.createObjectURL(file); await new Promise(ok => v.onloadeddata = ok); await videoAt(v, 1e9); const length = v.duration;
+      const t0 = performance.now(), said = [], got = new Int16Array(await videoPlayed(v, length, t => said.push(t)));
+      const pitch = (a, from) => { let n = 0; for (let i = from + 1; i < from + 16000; i++) if (a[i - 1] < 0 && a[i] >= 0) n++; return n; };
+      await videoAt(v, 1.5);
+      // no more pictures than fit, and none of the video left out
+      const old = VIDEO.most, minute = VIDEO.minute; VIDEO.most = 4; VIDEO.minute = 0; const few = (await videoMoments(v, length, () => {})).keep; VIDEO.most = old; VIDEO.minute = minute;
+      return { none, took: (performance.now() - t0) / 1000, length, had: whole.length / 16000, got: got.length / 16000, a: pitch(whole, 16000), b: pitch(got, 16000), c: pitch(got, 38000), loud: Math.max(...got.slice(16000, 32000)) / Math.max(...whole.slice(16000, 32000)), said: said.length, at: v.currentTime, few };
+    }""", base64.b64encode(film.read_bytes()).decode())
+    ok("the sound of a huge file is the same, three times as fast", big["none"] is None and abs(big["a"] - 440) < 6 and abs(big["b"] - big["a"]) < 8 and abs(big["c"] - big["a"]) < 12 and .8 < big["loud"] < 1.2 and big["said"], big)
+    ok("few pictures still cover the whole video", len(big["few"]) == 4 and big["few"][0] < 1 and big["few"][-1] > 2.5, big["few"])
     g.evaluate("document.querySelector('#openAutomations').click()")
     ok("it says how to begin", "Nothing taught yet" in g.inner_text("#modalCard"))
     g.click("text=Teach a new one")
@@ -143,7 +163,7 @@ with sync_playwright() as pw:
     colours = [Image.open(config.IMAGES / auto["id"] / p["file"]).convert("RGB").getpixel((100, 100)) for p in auto["study"]["pictures"]]
     main = [max(range(3), key=lambda i: x[i]) if min(sorted(x)[1:]) < 150 else 9 for x in colours]
     ok("the pictures show what was on the screen, in order", [m for i, m in enumerate(main) if i == 0 or m != main[i - 1]] == [0, 1, 2, 9], colours)
-    ok("Whisper got the sound", getting == ["full"] and 3 < sum(x[0] for x in heard) < 5 and heard[0][1] > .1, heard)
+    ok("Whisper got the sound", getting == ["full"] and abs(sum(x[0] for x in heard) - lasts) < .1 and heard[0][1] > .1, heard)
     ok("the model got all of them", sum(len(m.get("images") or []) for m in looks) == len(at) and "Press the green button" in looks[0]["content"])
     g.click("text=From the video")
     g.wait_for_timeout(300)
