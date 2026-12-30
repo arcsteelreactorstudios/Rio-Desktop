@@ -1,9 +1,10 @@
 """RioFlow Companion, the real program (build it first: packaging/companion/build.py), against a made-up RioFlow with its own certificate."""
-import atexit, os
+import atexit, json, os
 import subprocess
 import sys
 import threading
 import time
+import urllib.request
 from pathlib import Path
 
 H, O = Path(sys.argv[1]), sys.argv[2]
@@ -88,12 +89,12 @@ press(button(w, "Connect")); press(button(w, "Yes, it's the same"))
 
 
 def page(p):
-    end = time.time() + 25
+    """RioFlow's page in the window. Playwright connects once the page is there: while it loads, connecting can hang."""
+    end = time.time() + 90
     while time.time() < end:
         try:
-            for g in p.chromium.connect_over_cdp(f"http://127.0.0.1:{debug}").contexts[0].pages:
-                if str(port) in g.url:
-                    return g
+            if any(str(port) in t["url"] for t in json.load(urllib.request.urlopen(f"http://127.0.0.1:{debug}/json", timeout=5))):
+                return next(g for g in p.chromium.connect_over_cdp(f"http://127.0.0.1:{debug}").contexts[0].pages if str(port) in g.url)
         except Exception:
             pass
         time.sleep(.4)
@@ -102,15 +103,15 @@ def page(p):
 with sync_playwright() as p:
     os.environ.update({k: REAL[k] for k in ("USERPROFILE", "APPDATA")})
     g = page(p)
-    ok("RioFlow's page opens without a warning", bool(g) and g.locator(".sign-in").wait_for(timeout=15000) is None)
+    ok("RioFlow's page opens without a warning", bool(g) and g.locator(".sign-in").wait_for(timeout=60000) is None)
     g.locator("button", has_text="use a code").click()
     g.fill("input[autocomplete=one-time-code]", shown["code"]); g.locator(".sign-in .primary").click()
-    g.wait_for_function("window.S === undefined ? typeof S !== 'undefined' && S.state : S.state", timeout=15000)
+    g.wait_for_function("window.S === undefined ? typeof S !== 'undefined' && S.state : S.state", timeout=60000)
     ok("signs in with the code", len(devices.public()) == 1)
     time.sleep(1); w.CaptureToImage(O + "/companion.png")
     one.terminate(); one.wait(); time.sleep(2)
     two, w = start(); g = page(p)
-    g.wait_for_function("typeof S !== 'undefined' && S.state", timeout=15000)
+    g.wait_for_function("typeof S !== 'undefined' && S.state", timeout=60000)
     ok("stays signed in, and doesn't ask again", len(devices.public()) == 1 and not button(w, "Yes, it's the same").Exists(1))
     two.terminate(); two.wait(); time.sleep(1)
 # somebody else answers at the same address

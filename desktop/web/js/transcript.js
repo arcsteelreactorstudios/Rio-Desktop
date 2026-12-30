@@ -4,11 +4,11 @@
 // ------------------------------------------------------------------ rendering messages
 function userBubble(text, images, ts) {
   const shown = shownText(text);
-  $("#transcript").append(el("div", { class: "msg-user" }, pictures(images), shown && el("div", { class: "bubble" }, shown), shown && copyButton(() => shown), ts && rewindButton(ts)));
+  $("#transcript").append(el("div", { class: "msg-user", "data-ts": ts || null }, pictures(images), shown && el("div", { class: "bubble" }, shown), shown && copyButton(() => shown), ts && rewindButton(ts), ts && branchButton(ts)));
 }
 function peerBubble(from, text) {                             // a message RioFlow sent from another chat, or the app itself
   if (from.kind) {
-    const head = { automation: ["i-reload", `Automation “${from.title}”`], task: ["i-clock", `Scheduled task “${from.title}”`], wake: ["i-clock", "RioFlow woke itself up"], helper: ["rio-logo", `Helper: ${from.title}`], helper_done: ["rio-logo", `Report from the helper “${from.title}”`], command: ["i-term", `${/^Ended/.test(text) ? "Command ended" : "News from a command"}: ${from.title}`] }[from.kind];
+    const head = { automation: ["i-reload", `Automation “${from.title}”`], task: ["i-clock", `Scheduled task “${from.title}”`], wake: ["i-clock", "RioFlow woke itself up"], helper: ["rio-logo", `Helper: ${from.title}`], plan: ["rio-logo", `Task of a plan: ${from.title}`], helper_done: ["rio-logo", `Report from the helper “${from.title}”`], command: ["i-term", `${/^Ended/.test(text) ? "Command ended" : "News from a command"}: ${from.title}`] }[from.kind];
     $("#transcript").append(el("div", { class: "msg-peer" }, el("div", { class: "peer-head" }, icon(head[0], "ic sm"), head[1]), from.kind === "helper_done" ? el("details", {}, el("summary", {}, "Show the report"), el("div", { class: "md", html: md(text) })) : el("div", { class: "peer-text" }, text)));
     return;
   }
@@ -21,7 +21,8 @@ function copyButton(text) {
 }
 function aiBlock() {
   const body = el("div", { class: "body" });
-  $("#transcript").append(el("div", { class: "msg-ai" }, icon("rio-logo", "who"), body, copyButton(() => $$(".md", body).map(m => m.innerText).join("\n\n"))));
+  $("#transcript").append(el("div", { class: "msg-ai" }, icon("rio-logo", "who"), body, copyButton(() => $$(".md", body).map(m => m.innerText).join("\n\n")),
+    el("button", { class: "icon-btn copy-msg more-msg", title: "Answer again, read aloud…", onclick: e => replyMenu(e.currentTarget, body) }, icon("i-dots", "ic sm"))));
   return body;
 }
 function lastAiBody() {
@@ -43,6 +44,8 @@ const TOOL_LABEL = {
   get_current_datetime: "Date & time", get_weather: "Weather", calculator: "Calculate", save_memory: "Remember",
   recall_memory: "Recall", forget_memory: "Forget", update_identity: "Update identity",
   AskUserQuestion: "Questions for you", NextStep: "Next step",
+  start_plan: "Start a plan", list_plans: "Plans", task_result: "Hand in the result", plan_results: "Read results", about_rioflow: "Look up RioFlow",
+  read_notes: "Read your notes", write_note: "Write a note", home_watch: "Home", switch_surveillance: "Switch surveillance", surveillance_recap: "What the cameras saw", camera_look: "Look through a camera",
   list_chats: "List chats", read_chat: "Read chat", message_chat: "Message chat",
 };
 const labelOf = n => TOOL_LABEL[n] || (n.includes("__") ? n.replace("__", " · ") : n);
@@ -282,6 +285,7 @@ function renderHistory(msgs) {
         if (r) toolResult(c.id, r.content, !!r.is_error);
         else toolResult(c.id, "Not run: the reply stopped before this step.", true);
       }
+      if (m.files?.length) body.append(fileCards(m.files));
     }
   }
   S.aiBody = null;
@@ -308,7 +312,7 @@ function approvalTitle(ev, c) {
   const what = {
     Write: `write ${f}`, Edit: `edit ${f}`, Bash: "run this command", PowerShell: "run this PowerShell command",
     run_python: "run this Python code", mcp_add_server: `add the MCP server “${a.name}”`, mcp_remove_server: `remove the MCP server “${a.name}”`,
-    save_memory: "remember this", forget_memory: "forget this", launch_app: `open ${a.app || "an app"}`, message_chat: "send a message to another chat", email_send: "send this email", schedule_task: "do this by itself later", save_automation: "save this automation", ask_model: "ask another model this", make_picture: "make this picture", smart_device: "use a smart device", run_automation: `run the automation “${a.automation}”`, automation_learned: "keep this for next time", delete_task: "delete this scheduled task", save_skill: "save this skill", save_tool: "test this tool and keep it", own_tool: `use its own tool “${a.tool}”`, web_search: "search the web",
+    save_memory: "remember this", forget_memory: "forget this", launch_app: `open ${a.app || "an app"}`, message_chat: "send a message to another chat", email_send: "send this email", start_plan: "start this plan", write_note: "write this note", switch_surveillance: a.on ? "switch surveillance on" : "switch surveillance off", camera_look: "look through your camera", schedule_task: "do this by itself later", save_automation: "save this automation", ask_model: "ask another model this", make_picture: "make this picture", smart_device: "use a smart device", run_automation: `run the automation “${a.automation}”`, automation_learned: "keep this for next time", delete_task: "delete this scheduled task", save_skill: "save this skill", save_tool: "test this tool and keep it", own_tool: `use its own tool “${a.tool}”`, web_search: "search the web",
     WebFetch: "read this web page", browser_navigate: "open this page", browser_click: "click in the browser", browser_type: "type in the browser",
   }[ev.name];
   return `Allow RioFlow to ${what || "use " + labelOf(ev.name)}?` + (ev.who ? ` (sub-agent “${ev.who}”)` : "");

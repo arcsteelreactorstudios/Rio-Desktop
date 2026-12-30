@@ -9,7 +9,7 @@ import ctypes
 import threading
 from ctypes import wintypes
 
-from desktop import engine, notices, safety
+from desktop import engine, notices, safety, surveillance
 from desktop.remote import REMOTE
 from desktop.runtime import RUNTIME
 
@@ -54,6 +54,12 @@ class Tray:
             self.told = True
             self.notify("RioFlow is still running", "Your chats keep going. Click this icon to open RioFlow, or right-click it to quit.")
         return False
+
+    def ask(self):
+        """The quick shortcut: the window in front, with an empty message box."""
+        _u32.AllowSetForegroundWindow(0xFFFFFFFF)
+        self.show()
+        self.window.evaluate_js("window.rioAsk?.()")
 
     def show(self):
         self.hidden = False
@@ -122,7 +128,7 @@ class Tray:
         watcher, seen, remote = notices.Watcher(), notices.latest(), False
         tick = threading.Event()
         while not tick.wait(1.5):
-            _k32.SetThreadExecutionState(0x80000001 if busy() or REMOTE.on else 0x80000000)
+            _k32.SetThreadExecutionState(0x80000001 if busy() or REMOTE.on or surveillance.load()["on"] else 0x80000000)
             watcher.look(self.hidden)
             if RUNTIME.on_gpu and safety.full_screen():
                 RUNTIME.make_way()

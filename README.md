@@ -14,10 +14,20 @@ can be used from your phone. You choose the AI model: a free one from Hugging Fa
   OpenAI-compatible server, or use keys for OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral, DeepSeek or xAI.
 - **Deep research.** Many searches at once, pages compared, sources linked. Add a screenshot of a website and RioFlow looks for the site it shows.
 - **Rewind.** Go back to any of your messages: the conversation, the files RioFlow changed with its own file tools, or both.
+- **Files in the chat.** Videos, sounds, pictures, PDFs and documents that RioFlow makes play and open right under its reply, also on the phone.
 - **Knowledge.** Give RioFlow files or a website. The model reads every page, writes down what it says without menus and log-in pages, and connects
   the things in it in a graph. Every chat can look things up there. A small search model (133 MB, optional) finds them by meaning.
 - **Automations.** Teach RioFlow a job once, in words or with a screen recording of up to 2 hours. It asks when it is stuck, remembers what helped, and starts the job
   by hand, at set times or when a program opens. A video needs a model that can see pictures, and a one-time download of Whisper (1.8 or 6.2 GB).
+- **Plans.** Hand over a plan document for a big job. A coordinator splits it into tasks, a fresh worker does each one, and it goes on after a crash or restart.
+  Also from a command line: `Rio.exe run --plan plan.md`.
+- **Surveillance.** Cameras of the PC or the network watch your home. When something moves, a model that can see pictures looks at it, and RioFlow alerts you
+  about strangers or tells you later what happened. It can mistake people: it is a help, not an alarm system.
+- **Messengers.** Use RioFlow from Telegram, Discord, Slack or WhatsApp with a bot of your own. The settings show the steps.
+- **An API for your models.** Share the models of this PC with other programs on your network, as an OpenAI-compatible server with a key. Off by default.
+- **Library, Study and Compare.** Saved prompts, assistants and notes; flashcards, quizzes, mind maps and spoken conversations; one question to up to 4 models.
+- **Changes.** See, review and commit what changed in a git project, or let a chat work on a copy.
+- **Your data.** Bring in chats from ChatGPT or Claude, make backups, save chats as files, and use folders, pins, branches and temporary chats.
 - **Browser and desktop control.** A browser pane that you and RioFlow share, and Sky Wave, which lets RioFlow use the PC's screen after you allow it.
 - **Tools.** MCP servers, email, skills, scheduled tasks and tools that RioFlow makes for itself.
 - **PC check and smart home.** It can look for crashes, driver errors and full drives, and use WLED, Shelly, Tasmota, Philips Hue, Roku and Home Assistant
@@ -84,6 +94,7 @@ The tests use made-up data in a temporary folder. They don't touch your chats, a
 - RioFlow can run commands and change files with your rights. By default it asks first. **Auto-approve** turns most of those questions off, so use it with care.
 - Web pages, emails and files can hold instructions meant to trick an AI. Settings has a protection for that, which is off by default.
 - Rewind and Undo only cover RioFlow's own file tools, not what commands change.
+- Surveillance pictures stay on the PC and are deleted after a few days, but an online model gets the ones it looks at. Follow your country's rules for cameras.
 - Only connect phones and people you trust. Don't open RioFlow's port to the internet; use a private network such as Tailscale.
 
 ## Where things are

@@ -30,13 +30,18 @@ async function refreshState() {
   drawn = now;
   renderSidebar(); renderAll();
   $("#autoCount").textContent = st.automations.length || "";
+  const stuckPlans = st.plans.filter(p => ["review", "paused"].includes(p.state)).length;
+  $("#planCount").textContent = stuckPlans ? `${stuckPlans} ${stuckPlans === 1 ? "needs" : "need"} you` : st.plans.filter(p => ["planning", "running"].includes(p.state)).length || "";
+  $("#planCount").classList.toggle("warn", !!stuckPlans);
+  $("#studyCount").textContent = st.study.reduce((n, s) => n + s.due, 0) || "";
+  $("#watchCount").textContent = st.watch.on ? (st.watch.away ? "On, you are out" : "On") : ""; $("#watchCount").classList.toggle("warn", st.watch.on);
   $("#knowCount").textContent = st.knowledge.length || "";
   $("#taskCount").textContent = st.tasks.filter(t => t.on).length || "";
   const need = st.chats.filter(c => c.waiting).length;
   $("#agentCount").textContent = need ? `${need} ${need === 1 ? "needs" : "need"} you` : st.chats.filter(c => c.active).length || "";
   $("#agentCount").classList.toggle("warn", !!need);
 }
-function renderAll() { if (!S.state) return; renderComposer(); renderDetails(); renderRuntime(); renderServer(); renderSkyState(); }
+function renderAll() { if (!S.state) return; drawDraft(); renderComposer(); renderDetails(); renderRuntime(); renderServer(); renderSkyState(); }
 let asking = false;
 async function poll() {
   if (document.hidden || asking) return;
@@ -64,17 +69,15 @@ function renderSidebar() {
   const q = $("#search").value.trim().toLowerCase();
   const list = $("#chatList"); list.textContent = "";
   const chats = (S.state?.chats || []).filter(c => (c.mode || "code") === S.mode && (!q || c.title.toLowerCase().includes(q) || c.cwd.toLowerCase().includes(q) || (found.q === q && found.text[c.id])));
-  const groups = new Map();
-  for (const c of chats) { const g = S.mode === "chat" ? dayGroup(c.updated) : base(c.cwd); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(c); }
-  for (const [g, cs] of groups) {
-    const box = el("div", { class: "group" }, S.mode === "chat" ? el("div", { class: "group-name" }, g) : el("div", { class: "group-name", title: cs[0].cwd }, icon("i-folder", "ic sm"), g));
-    for (const c of cs) {
+  for (const g of chatGroups(chats)) {
+    const shut = g.own && !q && folded[g.key], sign = g.icon ? icon(g.icon, "ic sm") : null;
+    const box = el("div", { class: "group" }, g.own ? el("button", { class: "group-name", "aria-expanded": String(!shut), onclick: () => foldGroup(g.key) }, sign, g.name, el("span", { class: "g-n" }, g.chats.length)) : el("div", { class: "group-name", title: g.title }, sign, g.name));
+    for (const c of shut ? [] : g.chats) {
       const live = c.active || (S.chat?.id === c.id && S.running);
       box.append(el("button", { class: "chat-item" + (S.chat?.id === c.id ? " active" : ""), title: c.title, onclick: () => openChat(c.id) },
         live ? el("span", { class: "live" + (c.waiting ? " wait" : ""), title: c.waiting ? "Needs your answer" : "Working" }) : null, el("span", { class: "t" }, c.title, q && found.q === q && found.text[c.id] ? el("small", { class: "hit" }, found.text[c.id]) : null),
         el("span", { class: "when" }, c.waiting ? "needs you" : ago(c.updated)),
-        el("span", { class: "del ren", title: "Rename chat", onclick: e => { e.stopPropagation(); renameChat(c); } }, icon("i-pen", "ic sm")),
-        el("span", { class: "del", title: "Delete chat", onclick: e => { e.stopPropagation(); deleteChat(c); } }, icon("i-trash", "ic sm"))));
+        el("span", { class: "del", role: "button", title: "Rename, pin, folder, copy, delete…", onclick: e => { e.stopPropagation(); chatMenu(c, e.currentTarget); } }, icon("i-dots", "ic sm"))));
     }
     list.append(box);
   }

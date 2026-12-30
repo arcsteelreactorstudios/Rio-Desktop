@@ -284,7 +284,7 @@ function renderDetails() {
     dRow("i-note", "Instructions", st.settings.instructions.trim() ? "Edit" : "Add", () => openSettings("general")),
     dRow("i-brain", "Memory", st.memory ? `${st.memory} saved` : "Empty", memoryModal),
   ];
-  if (S.mode === "code" && t.cwd) env.push(dRow("i-code", "Project notes", null, () => notesModal(t.cwd)));
+  if (S.mode === "code" && t.cwd) env.push(dRow("i-code", "Project notes", null, () => notesModal(t.cwd)), dRow("i-branch", "Changes", "git", () => changesModal(t.cwd)));
   const mcp = st.mcp.filter(s => s.state !== "off").map(s => el("div", { class: "d-row", title: s.error || s.command },
     icon("i-plug"), el("span", { class: "d-l" }, s.name), el("span", { class: "st " + s.state }),
     el("span", { class: "d-v" }, s.state === "running" ? `${s.tools.length} tools` : s.state)));

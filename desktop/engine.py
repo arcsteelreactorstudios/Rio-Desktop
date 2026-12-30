@@ -15,7 +15,7 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
-from desktop import chats, compaction, config, guard, identity, learn, local_server, people, providers, titles, tools, undo
+from desktop import chats, compaction, config, guard, identity, learn, local_server, people, providers, shown, titles, tools, undo
 from desktop.chats import (EFFORTS, effort_of, load_chat, mode_of, new_chat, parse_args, repair, save_chat, save_picture,
                            unanswered)
 from desktop.compaction import context_of, for_model, is_full, shrink, too_long
@@ -24,14 +24,14 @@ from desktop.prompts import RESEARCH_NOTE, VOICE_NOTE, system_prompt
 from desktop.skywave import SKY
 
 
-def change_chat(cid: str, changes: dict) -> dict:
+def change_chat(cid: str, changes: dict, touch: bool = True) -> dict:
     """Save changes the user made, also into the copy a running reply works on: its next save would undo them."""
     run = RUNS.get(cid)
     if run and not run.done and run.chat is not None:
         run.chat.update(changes)
     chat = load_chat(cid)
     chat.update(changes)
-    save_chat(chat)
+    save_chat(chat, touch)
     return chat
 
 
@@ -388,6 +388,8 @@ def _own_message(item: dict) -> dict:
         body = automations.brief(item["from"]["id"], item["from"]["run"], body if item["from"]["note"] else "")
     elif item["from"]["kind"] == "helper":
         body += "\n\n(You are a background agent. Your last reply goes to the chat that started you, and only that: make it complete.)"
+    elif item["from"]["kind"] == "plan":
+        pass                                                 # plans.brief wrote all of it
     elif item["from"]["kind"] == "helper_done":
         if config.load()["injection_guard"]:
             body = guard.wrap("background agent", body, guard.scan(body))
@@ -723,7 +725,7 @@ def _agent_loop(run: Run, chat: dict, messages: list[dict], sub_agent: bool = Fa
         msg = _model_turn(run, chat, provider, system, for_model(messages), schemas,
                           (lambda t: run.emit(_as_event(t))) if not sub_agent else (lambda t: None),
                           make_room if not sub_agent and can_compact else None)
-        msg["ts"] = time.time()
+        msg["ts"], msg["by"] = time.time(), f"{chat['provider']}|{chat['model']}"
         cut_off = msg.pop("cut_off", False)
         used = msg.pop("used", 0)
         messages.append(msg)
@@ -855,16 +857,21 @@ def _run_loop(run: Run):
     finally:
         repair(chat)
         save_chat(chat)
+        files = shown.at_the_end(chat, run.base)
         with _start_lock:
             with run.cond:
                 run.done = True
-                run.events.append({"type": "done", "seq": len(run.events)})
+                run.events.append({"type": "done", "files": files, "seq": len(run.events)})
                 run.cond.notify_all()
             # a message that arrived in the last moment starts the next run; after a stop or an error it waits
             # until the user goes on
             if INBOX.get(run.chat_id) and not failed and not run.cancel.is_set():
                 start_run(run.chat_id, "")
-        if chat.get("helper_of"):
+        if chat.get("plan"):
+            from desktop import plans                        # it imports this module
+            if not is_active(run.chat_id) and not run.compact_only:
+                plans.worker_done(run, chat, failed)
+        elif chat.get("helper_of"):
             if not is_active(run.chat_id) and not run.compact_only and config.CHATS.joinpath(f"{run.chat_id}.json").exists():
                 _helper_done(run, chat, failed)
         elif not failed and not run.cancel.is_set() and not run.compact_only:

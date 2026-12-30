@@ -166,7 +166,7 @@ const speakable = t => t.split("\n").filter(l => !/^\s*(\||[-*_=]{3,}\s*$)/.test
   .replace(/(Hahaha!\s*)+/g, "Hahaha! ").replace(/^\s*(?:#+|[-*+•>]|\d+[.)])\s+/, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 function speakPiece(raw) {
   const text = speakable(raw);
-  if (!V.on || !/[\p{L}\p{N}]/u.test(text)) return;
+  if (!(V.on || V.aloud) || !/[\p{L}\p{N}]/u.test(text)) return;
   V.first = false; V.waiting++;
   const turn = V.turn;
   V.line = V.line.then(async () => {                         // one after the other; each is made while the one before it plays
@@ -183,7 +183,7 @@ function speakPiece(raw) {
   }).catch(e => { if (turn === V.turn) toast(`RioFlow couldn't say that: ${e.message}`, true); }).finally(() => { if (turn === V.turn) V.waiting--; });
 }
 function shutUp() {
-  V.turn++; V.waiting = 0; V.until = 0; V.text = ""; V.code = false; V.first = true;
+  V.turn++; V.aloud = false; V.waiting = 0; V.until = 0; V.text = ""; V.code = false; V.first = true;
   V.playing.forEach(s => { s.onended = null; try { s.stop(); } catch { /* it had ended */ } }); V.playing = [];
 }
 

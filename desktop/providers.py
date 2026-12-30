@@ -188,6 +188,9 @@ def _pictures(m: dict) -> list[tuple[str, str]]:
     """(media type, base64) of each picture on a message that is still on disk."""
     out = []
     for name in m.get("images") or []:
+        if isinstance(name, tuple):                            # sent with a request to desktop/share.py: not on disk
+            out.append(name)
+            continue
         try:
             data = (config.IMAGES / name).read_bytes()
         except OSError:
@@ -345,7 +348,7 @@ def _launched_turn(provider, model, system, messages, tools, cancel, effort):
 
 # ---------------------------------------------------------------------------------- OpenAI-compatible
 def _openai_messages(system: str, messages: list[dict], thinking: bool = False, pictures: bool = False) -> list[dict]:
-    out = [{"role": "system", "content": system}]
+    out = [{"role": "system", "content": system}] if system else []
     read: list[dict] = []                                      # pictures from tool results: they follow the last result
     for m in messages:
         if read and m["role"] != "tool":
@@ -401,6 +404,7 @@ def _openai_turn(provider, model, system, messages, tools, cancel, effort="mediu
         # its template keeps earlier thinking: sending it back lets the server reuse what it has already read
         thinking = True
     body["messages"] = _openai_messages(system, messages, thinking, pictures)
+    body.update(provider.get("asked", {}).get("options", {}))      # another program's own settings (desktop/share.py)
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     if local_server.is_llama(base):
         body["return_progress"] = True                    # a long chat takes minutes to read: show how far it is
@@ -475,6 +479,8 @@ def _openai_stream(provider, base, headers, body, system, messages, thinking, pi
                     shown = percent
                     yield {"server": f"{provider['label']} is {doing}… {percent}%", "again": False}
             u = chunk.get("usage") or {}                   # usually in a last chunk of its own
+            if u and "asked" in provider:
+                provider["asked"]["tally"].update(u)
             used = (u.get("prompt_tokens") or 0) + (u.get("completion_tokens") or 0) or used
             if not chunk.get("choices"):
                 continue

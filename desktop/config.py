@@ -17,7 +17,7 @@ from pathlib import Path
 import keyring
 
 PROJECT = Path(__file__).resolve().parent.parent
-VERSION = "1.0.38"                 # also in packaging/rio.iss
+VERSION = "1.0.41"                 # also in packaging/rio.iss
 FROZEN = getattr(sys, "frozen", False)
 # files shipped with the app (web UI, chat template): next to the code, or in PyInstaller's bundle folder
 BUNDLE = Path(getattr(sys, "_MEIPASS", PROJECT))
@@ -97,9 +97,13 @@ DEFAULTS = {
     "models": {},                # what the user set for a model: {"provider|model": {"name", "prompt"}}
     "helper_model": {},          # {"provider", "model"} for sub-agents; empty = the chat's own
     "expert_model": {},          # {"provider", "model"} a chat may ask a question (tool ask_model); empty = off
+    "share_models": False,       # let other programs on the network use the models of this PC (desktop/share.py)
+    "shared_models": [],         # which: ["provider|model"]
     "watch_pc": False,           # tell the user when the PC itself needs them (desktop/pc.py)
     "default_model": {},         # {"provider", "model"} that new chats start with; empty = see default_model()
     "learn": True,               # remember things about the user without being told to (desktop/learn.py)
+    "messengers": {},            # connected chat services: {"telegram": {"bot", "owner", "address", "name", "chat"}}; keys in keyring (desktop/messengers.py)
+    "quick_ask": False,          # Ctrl+Alt+Space opens RioFlow from anywhere (desktop/quick.py)
     "voice": "F1",               # who reads replies aloud in voice mode (desktop/voice.py)
     "instructions": "",          # custom instructions added to every chat's system prompt
 }

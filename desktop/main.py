@@ -3,6 +3,7 @@
     pythonw -m desktop.main            # the app window (WebView2)
     python  -m desktop.main --browser  # open the UI in the default browser instead
     python  -m desktop.main --serve    # print the URL only (for testing)
+    Rio.exe run --plan plan.md         # work off a plan document, see command_line.py
     Rio.exe --startup                  # how Windows starts it: in the background, see startup.py
 """
 from __future__ import annotations
@@ -20,7 +21,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import uvicorn
 
-from desktop import automations, catalogue, config, devices, engine, knowledge, pc, people, phone, server, startup, tasks, tray
+from desktop import (automations, catalogue, chats, command_line, config, devices, engine, knowledge, messengers, notices, pc, people, phone, plans, quick, server, share, startup, study,
+                     surveillance, tasks, tray)
 from desktop.kalibridge import KALI
 from desktop.mcp import HUB
 from desktop.runtime import RUNTIME
@@ -95,7 +97,10 @@ def _free_port() -> int:
 
 
 def main():
+    handed_in = command_line.read(sys.argv[1:])        # a plan for RioFlow, or None
     if not _single_instance():
+        if handed_in:
+            sys.exit(handed_in.follow())
         if not tray.signal(tray.SHOW):
             ctypes.windll.user32.MessageBoxW(None, "RioFlow is already open.", "RioFlow", 0x40)
         return
@@ -119,10 +124,20 @@ def main():
     HUB.start_all()
     automations.after_restart()
     knowledge.after_restart()
+    study.after_restart()
+    chats.clear_temporary()
+    surveillance.begin()
+    messengers.begin()
     tasks.start()
+    plans.begin()
     pc.start()
     if phone.key() or devices.public() or people.public():        # a phone, another computer or another person
         phone.serve()
+    if config.load()["share_models"]:
+        try:
+            share.start()
+        except RuntimeError as exc:
+            notices.push("needs", "Other programs can't use your models", str(exc))
     watch_stop_hotkey(server.stop_control)
     icon = None
     url = f"http://127.0.0.1:{port}/#t={server.TOKEN}"
@@ -142,6 +157,8 @@ def main():
                                                hidden=startup.FLAG in sys.argv)
             api._window.events.initialized += lambda: _set_up_page(url.split("#")[0])
             icon = tray.Tray(api._window)          # closing the window hides it; RioFlow goes on working
+            quick.on_press = icon.ask
+            quick.begin()
             if startup.FLAG in sys.argv:
                 startup.run(icon.notify)
             webview.start(storage_path=str(config.HOME / "webview"), private_mode=False)

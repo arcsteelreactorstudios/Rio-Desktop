@@ -112,6 +112,9 @@ hub = ThreadingHTTPServer(("127.0.0.1", 0), Hub)
 threading.Thread(target=hub.serve_forever, daemon=True).start()
 catalogue.HUB = f"http://127.0.0.1:{hub.server_port}"
 catalogue.pc = lambda: {"memory": 64 * 10**9, "graphics": 8 * 10**9, "free": 300 * 10**9}
+with __import__("socket").socket() as free:                    # a port of its own: other tests start their engines at the same time
+    free.bind(("127.0.0.1", 0))
+    sys.modules["desktop.runtime"]._free_port = lambda *a, port=free.getsockname()[1]: port
 RUNTIME._ensure_llama = lambda: sys.executable
 RUNTIME._pick_device = lambda exe: (None, 0)
 real_args = RUNTIME.downloaded_args

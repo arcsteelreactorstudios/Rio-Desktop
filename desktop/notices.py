@@ -17,11 +17,12 @@ _items: list[dict] = []
 _lock = threading.Lock()
 
 
-def push(kind: str, title: str, text: str, chat: str = "", pc: bool = True) -> dict:
-    """kind: "needs" (the user has to do something), "done" or "message". pc: show it on the PC as well."""
+def push(kind: str, title: str, text: str, chat: str = "", pc: bool = True, picture: str = "") -> dict:
+    """kind: "needs" (the user has to do something), "done" or "message". pc: show it on the PC as well.
+    picture: a file that goes along to the messengers."""
     with _lock:
         nid = max(int(time.time() * 1000), _items[-1]["id"] + 1 if _items else 0)      # goes on rising after a restart
-        item = {"id": nid, "kind": kind, "title": title[:100], "text": text[:500], "chat": chat, "pc": pc, "who": chats.owner(chat) or "" if chat else ""}
+        item = {"id": nid, "kind": kind, "title": title[:100], "text": text[:500], "chat": chat, "pc": pc, "picture": picture, "who": chats.owner(chat) or "" if chat else ""}
         _items.append(item)
         del _items[:-KEEP]
         return item
@@ -74,8 +75,8 @@ class Watcher:
                     push("needs", "RioFlow needs you", _title(cid), cid, pc=away or run.alone)
         for cid in set(self.working) - set(runs):
             run = self.working[cid]
-            if run.alone == "helper":
-                continue                       # its chat gets the report
+            if run.alone in ("helper", "plan"):
+                continue                       # its chat or its plan gets the report
             if (away or run.alone or chats.owner(cid)) and not run.cancel.is_set() and not tasks.waking(cid) and not engine.helpers(cid):      # else it goes on by itself later
                 push("done", {"task": "Scheduled task finished", "automation": "Automation finished"}.get(run.alone, "RioFlow has finished"), _title(cid), cid)
         self.working = runs

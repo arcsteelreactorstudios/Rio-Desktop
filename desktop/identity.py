@@ -158,6 +158,8 @@ def asks_first(tool: str, connected: bool) -> str:
         return "You chose to be asked before every command."
     if tool == "schedule_task":
         return "It will start by itself at these times, also when you are not at the PC."
+    if tool == "start_plan":
+        return "It starts workers that go on by themselves until the plan is done."
     if tool == "email_send":
         return "Emails are only sent after you have read them."
     if connected and "connected" in asks:

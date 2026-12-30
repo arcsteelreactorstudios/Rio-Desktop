@@ -78,7 +78,8 @@ def op_exec(argv, script, cwd, env, stdin, timeout, max_output):
     A script is handed over as a file too: the kernel caps a single argument at 128 KiB."""
     out_dir = "/tmp/kalibridge-output"
     os.makedirs(out_dir, exist_ok=True)
-    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    # Commands run at the same time can read the same clock value; their process ids differ.
+    stamp = f"{datetime.datetime.now():%Y%m%d-%H%M%S-%f}-{os.getpid()}"
     out_path, err_path = (f"{out_dir}/{stamp}.{name}" for name in ("stdout", "stderr"))
     script_path = f"{out_dir}/{stamp}.script"
     if script is not None:

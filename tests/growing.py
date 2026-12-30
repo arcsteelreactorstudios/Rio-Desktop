@@ -45,6 +45,9 @@ def ok(name, cond, extra=""):
 
 Path(H, "rio.gguf").write_bytes(b"x")
 card = [None, 0]
+with __import__("socket").socket() as free:                    # a port of its own: other tests start their engines at the same time
+    free.bind(("127.0.0.1", 0))
+    sys.modules["desktop.runtime"]._free_port = lambda *a, port=free.getsockname()[1]: port
 RUNTIME._ensure_llama = lambda: Path(sys.executable)
 RUNTIME._rio_file = lambda: Path(H, "rio.gguf")
 RUNTIME._pick_device = lambda exe: tuple(card)

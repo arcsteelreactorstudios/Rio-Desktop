@@ -13,8 +13,8 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from desktop import (api_automations, api_chats, api_knowledge, api_panes, api_settings, automations, chats, config, devices, engine, identity, knowledge, learn, local_server, mail,
-                     memory, other_apps, own_tools, people, phone, pictures, skills, tasks)
+from desktop import (api_automations, api_chats, api_knowledge, api_more, api_panes, api_plans, api_settings, automations, chats, config, devices, engine, identity, knowledge, learn, library, local_server, mail,
+                     memory, other_apps, own_tools, people, phone, pictures, plans, skills, study, surveillance, tasks)
 from desktop.kalibridge import KALI
 from desktop.mcp import ACCOUNTS, HUB
 from desktop.remote import REMOTE
@@ -88,9 +88,9 @@ def state(request: Request):
             "mail": [{**a, "label": mail.SERVICES[a["service"]]["label"]} for a in mail.accounts()],
             "accounts": ACCOUNTS, "mail_services": {k: {"label": v["label"], "page": v["page"]} for k, v in mail.SERVICES.items()},
             "learned": learn.last(), "pictures": bool(pictures.key()), "own_tools": own_tools.public(), "skills": [{"name": n, "about": s["about"], "own": skills.DIR in s["file"].parents} for n, s in sorted(skills.every().items())],
-            "tasks": [tasks.public(t) for t in tasks.load()], "automations": [automations.public(a) for a in automations.load()], "knowledge": knowledge.stacks(), "memory": len(memory.load()), "phone": bool(phone.key()), "on_phone": request.state.phone,
+            "tasks": [tasks.public(t) for t in tasks.load()], "automations": [automations.public(a) for a in automations.load()], "plans": [plans.public(p) for p in plans.every()], "knowledge": knowledge.stacks(), "memory": len(memory.load()), "phone": bool(phone.key()), "on_phone": request.state.phone,
             "devices": devices.public(), "addresses": phone.addresses() if phone.key() or devices.public() else {}, "remote": REMOTE.on, "efforts": list(chats.EFFORTS),
-            "people": people.public(), "me": {"admin": True}}
+            "people": people.public(), "me": {"admin": True}, "library": library.public(), "study": study.every(), "watch": surveillance.public()}
 
 
 def _member_state(who: str, s: dict) -> dict:
@@ -106,8 +106,9 @@ def _member_state(who: str, s: dict) -> dict:
             "runtime": {k: RUNTIME.status.get(k) for k in ("state", "message", "progress", "model")},
             "chats": [{**c, "cwd": ""} for c in engine.list_chats(who)], "memory": len(memory.load(who)), "learned": learn.last(who),
             "presets": [], "mcp": [], "tool_apps": [], "kalibridge": {}, "skywave": {"chat": None, "hotkey": STOP_HOTKEY}, "home": "", "mail": [], "accounts": {},
-            "mail_services": {}, "own_tools": [], "skills": [], "tasks": [], "automations": [], "knowledge": [], "phone": False, "on_phone": True, "devices": [], "addresses": {},
-            "remote": False, "efforts": list(chats.EFFORTS), "people": [], "me": {"admin": False, "name": own["name"]}}
+            "mail_services": {}, "own_tools": [], "skills": [], "tasks": [], "automations": [], "plans": [], "knowledge": [], "phone": False, "on_phone": True, "devices": [], "addresses": {},
+            "remote": False, "efforts": list(chats.EFFORTS), "people": [], "me": {"admin": False, "name": own["name"]},
+            "library": library.public(who), "study": [], "watch": {"on": False, "cameras": 0, "away": "", "chat": ""}}
 
 
 # =========================================================================== the app itself
@@ -117,6 +118,6 @@ def index():
                                                           "Content-Security-Policy": "frame-src 'none'"})
 
 
-for part in (api_automations, api_knowledge, api_chats, api_settings, api_panes):
+for part in (api_automations, api_knowledge, api_chats, api_settings, api_panes, api_plans, api_more):
     app.include_router(part.routes)
 app.mount("/", StaticFiles(directory=WEB), name="web")

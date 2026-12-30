@@ -78,6 +78,14 @@ def _db():
         db.close()
 
 
+def snapshot() -> bytes:
+    """The whole store as it is at this moment, for a backup."""
+    if not FILE.exists():
+        return b""
+    with _db() as db:
+        return db.serialize()
+
+
 def _set(table: str, key, **changes):
     with _db() as db:
         db.execute(f"UPDATE {table} SET {', '.join(f'{k}=?' for k in changes)} WHERE id=?", (*changes.values(), key))

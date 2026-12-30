@@ -11,7 +11,7 @@ from pathlib import Path
 from fastapi import APIRouter, Body, Request
 from fastapi.responses import FileResponse, StreamingResponse
 
-from desktop import artifacts, chats, config, engine, people, prompts, undo
+from desktop import artifacts, chats, config, engine, library, people, prompts, shown, transfer, undo
 from desktop.skywave import SKY
 
 routes = APIRouter()
@@ -36,15 +36,47 @@ def find_text(request: Request, q: str = ""):
 
 @routes.post("/api/chats")
 def create_chat(request: Request, body: dict = Body(default={})):
-    if who := request.state.who:                             # talk only, in a folder that is never used
+    who, more = request.state.who, {"temporary": body.get("temporary") is True}
+    if body.get("assistant"):
+        more["assistant"] = library.for_chat(str(body["assistant"]), who)
+        if pick := more["assistant"].pop("pick"):
+            body = {**pick, **body}
+    if who:                                                  # talk only, in a folder that is never used
         pick = body if body.get("provider") else people.default_model(who)
         people.check_model(who, pick["provider"])
-        chat = chats.new_chat(str(people.folder(who)), pick["provider"], pick.get("model"), body.get("effort") or people.prefs(who)["effort"], "chat", who)
+        chat = chats.new_chat(str(people.folder(who)), pick["provider"], pick.get("model"), body.get("effort") or people.prefs(who)["effort"], "chat", who, **more)
         return {**chat, "cwd": ""}
     cwd = body.get("cwd") or config.load()["default_cwd"]
     if not Path(cwd).is_dir():
         raise ValueError(f"folder does not exist: {cwd}")
-    return chats.new_chat(cwd, body.get("provider"), body.get("model"), body.get("effort"), body.get("mode"))
+    return chats.new_chat(cwd, body.get("provider"), body.get("model"), body.get("effort"), body.get("mode"), **more)
+
+
+@routes.post("/api/chats/{cid}/branch")
+def branch(request: Request, cid: str, body: dict = Body(default={})):
+    """A copy up to one message. again: that message is answered anew there, by the model in the body if it names one."""
+    ts, again = body.get("ts"), body.get("again") is True
+    if ts is not None and not isinstance(ts, (int, float)):
+        raise ValueError("ts must be the time of a message")
+    if body.get("provider"):
+        config.get_provider(body["provider"])
+        people.check_model(request.state.who, body["provider"])
+    chat = chats.branch(cid, ts, again)
+    if body.get("provider"):
+        chat = engine.change_chat(chat["id"], {"provider": body["provider"], "model": str(body.get("model") or "")})
+    if again:
+        engine.start_run(chat["id"])
+    return {"id": chat["id"]}
+
+
+@routes.get("/api/chats/{cid}/export")
+def export(cid: str, kind: str = "md"):
+    return transfer.export(cid, kind)
+
+
+@routes.post("/api/chats/{cid}/export")
+def export_file(cid: str, body: dict = Body(...)):
+    return {"name": transfer.export_file(cid, str(body.get("kind") or "md")).name}
 
 
 @routes.get("/api/chats/{cid}")
@@ -65,6 +97,9 @@ def get_chat(request: Request, cid: str, last: int = 0):
     cut = max(0, end - last) if last > 0 else 0
     while cut and messages[cut]["role"] != "user":
         cut -= 1
+    if not request.state.who:
+        for reply, turn in list(shown.turns(messages[cut:end])):
+            reply["files"] = shown.in_reply(chat, turn)      # of this answer only: never saved
     chat["messages"] = [{**m, "content": m["content"][:TOOL_TEXT]} if m["role"] == "tool" else m for m in messages[cut:]]
     chat["run"] = {"active": engine.is_active(cid), "base": max(0, base - cut),
                    "said": engine.said(cid)}
@@ -104,6 +139,33 @@ def open_output(cid: str, body: dict = Body(...)):
     if body.get("reveal") or not Path(path).exists():
         target = path if Path(path).exists() else str(Path(path).parent)
         subprocess.Popen(["explorer", "/select,", target] if Path(target).is_file() else ["explorer", target])
+    else:
+        os.startfile(path)                                     # noqa: S606  the user's own file, by their click
+    return {"ok": True}
+
+
+@routes.get("/api/chats/{cid}/files/{key}")
+def shown_file(cid: str, key: str):
+    """A picture, video or audio file that a reply names. Never a page or drawing: those would run as part of RioFlow."""
+    path = shown.file(cid, key)
+    kind = shown.MEDIA.get(path.suffix.lower())
+    if not kind:
+        raise KeyError(key)
+    return FileResponse(path, media_type=kind, headers={"X-Content-Type-Options": "nosniff"})
+
+
+@routes.get("/api/chats/{cid}/files/{key}/look")
+def shown_text(cid: str, key: str, start: int = 0):
+    return shown.look(shown.file(cid, key), start)
+
+
+@routes.post("/api/chats/{cid}/files/{key}/open")
+def open_shown(cid: str, key: str, body: dict = Body(...)):
+    """On this PC: with its program, or in its folder. A program or script is only shown in its folder."""
+    path = shown.file(cid, key)
+    kind = shown.MEDIA.get(path.suffix.lower(), "").split("/")[0] or shown.DRAWN.get(path.suffix.lower())
+    if body.get("reveal") or kind not in shown.OPENS:
+        subprocess.Popen(["explorer", "/select,", str(path)])
     else:
         os.startfile(path)                                     # noqa: S606  the user's own file, by their click
     return {"ok": True}
@@ -177,7 +239,10 @@ def patch_chat(request: Request, cid: str, body: dict = Body(...)):
         changes["titled"] = "user"
     if "next" in body:
         changes["next"] = None                               # the user closed the next-step box
-    chat = engine.change_chat(cid, changes)
+    changes.update({k: body[k] for k in ("pinned", "archived") if isinstance(body.get(k), bool)})
+    if "folder" in body:
+        changes["folder"] = " ".join(str(body["folder"] or "").split())[:40]
+    chat = engine.change_chat(cid, changes, touch=not set(changes) <= {"pinned", "archived", "folder"})
     return {**{k: chat.get(k) for k in ("id", "title", "provider", "model", "effort")}, "cwd": "" if request.state.who else chat["cwd"]}
 
 

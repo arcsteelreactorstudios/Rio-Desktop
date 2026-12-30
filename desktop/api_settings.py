@@ -9,7 +9,7 @@ from pathlib import Path
 from fastapi import APIRouter, Body, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from desktop import catalogue, chats, config, devices, engine, identity, local_server, mail, meeting, memory, notices, own_tools, people, phone, pictures, providers, skills, smart_home, startup, tasks, voice
+from desktop import catalogue, chats, config, devices, engine, identity, local_server, mail, meeting, memory, notices, own_tools, people, phone, pictures, providers, quick, share, skills, smart_home, startup, tasks, voice
 from desktop.kalibridge import KALI
 from desktop.mcp import HUB
 from desktop.remote import REMOTE
@@ -142,6 +142,20 @@ def device_remove(did: str):
     return {"ok": True}
 
 
+# =========================================================================== the models for other programs
+@routes.get("/api/share")
+def share_status():
+    return share.status()
+
+
+@routes.post("/api/share")
+def share_change(body: dict = Body(...)):
+    shared = body.get("models")
+    if shared is not None and not (isinstance(shared, list) and all(isinstance(s, str) for s in shared)):
+        raise ValueError("models has to be a list")
+    return share.change(body.get("on") if isinstance(body.get("on"), bool) else None, shared, body.get("new_key") is True)
+
+
 # =========================================================================== voice mode
 @routes.get("/api/voice")
 def voice_status():
@@ -218,7 +232,7 @@ def patch_settings(request: Request, changes: dict = Body(...)):
     allowed = {"permission_mode", "always_allow", "default_cwd", "use_claude_desktop_mcp", "rio_server_url",
                "rio_context", "user_name", "instructions", "effort", "mode", "rio_device",
                "injection_guard", "kalibridge_offer", "remote_control", "start_with_windows", "start_model",
-               "start_kalibridge", "learn", "helper_model", "expert_model", "watch_pc", "voice"}
+               "start_kalibridge", "learn", "helper_model", "expert_model", "watch_pc", "voice", "quick_ask"}
     bad = set(changes) - allowed
     if bad:
         raise ValueError(f"unknown settings: {sorted(bad)}")
@@ -230,7 +244,7 @@ def patch_settings(request: Request, changes: dict = Body(...)):
         raise ValueError("mode must be chat or code")
     if changes.get("rio_device") not in (None, "auto", "gpu", "cpu"):
         raise ValueError("rio_device must be auto, gpu or cpu")
-    for k in ("injection_guard", "remote_control", "start_with_windows", "start_model", "start_kalibridge", "learn", "watch_pc",
+    for k in ("injection_guard", "remote_control", "start_with_windows", "start_model", "start_kalibridge", "learn", "watch_pc", "quick_ask",
               "use_claude_desktop_mcp"):
         if not isinstance(changes.get(k, False), bool):
             raise ValueError(f"{k} must be true or false")
@@ -242,6 +256,8 @@ def patch_settings(request: Request, changes: dict = Body(...)):
         p = config.get_provider(pick["provider"])
         if p["id"] in config.IN_RIO or local_server.is_local(p["base_url"]):
             raise ValueError("Only the chat's own model or an online one can be used here. Two models on this PC at once don't fit.")
+    if "quick_ask" in changes:
+        quick.switch(changes["quick_ask"])
     if "remote_control" in changes:
         if request.state.phone:
             raise ValueError("Remote control can only be switched on or off on the PC.")

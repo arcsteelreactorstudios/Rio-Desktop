@@ -58,7 +58,7 @@ def fake(provider, model, system, messages, tools_, cancel, effort="medium"):
             raise RuntimeError("model fell over")
         return {"role": "assistant", "content": f"notes {len(last.get('images') or [])}" if last.get("images") else "1. Open the shop page. 2. Press Export."}
     seen.append((last, [t["function"]["name"] for t in tools_]))
-    if plan:
+    if plan and not (plan[0][0] == "schedule_task" and "<automation " in last["content"]):      # that line is for the chat that started it
         name, args = plan.pop(0)
         return {"role": "assistant", "content": "", "tool_calls": [{"id": f"c{len(seen)}", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}]}
     return {"role": "assistant", "content": "done"}

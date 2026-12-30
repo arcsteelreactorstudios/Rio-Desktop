@@ -20,6 +20,9 @@ TESTS = {                                      # name: arguments ({h}: its RioFl
     "catalogue": ["{h}", "{o}"], "growing": ["{h}"], "people": ["{h}", "{o}"], "kali_on": ["{h}"], "rewind": ["{h}", "{o}"], "first_model pc": ["{h}", "pc", "{o}"], "first_model phone": ["{h}", "phone", "{o}"], "companion": ["{h}", "{o}"],
     "browser_pane pc": ["{h}", "pc", "{o}"], "browser_pane phone": ["{h}", "phone", "{o}"],
     "automations": ["{h}"], "scene": ["{h}", "{o}"], "pc_and_home": ["{h}"], "automation_screen pc": ["{h}", "pc", "{o}"], "automation_screen phone": ["{h}", "phone", "{o}"],
+    "plans": ["{h}"], "plans_screen pc": ["{h}", "pc", "{o}"], "plans_screen phone": ["{h}", "phone", "{o}"],
+    "more": ["{h}"], "surveillance": ["{h}"], "messengers": ["{h}"], "more_screens pc": ["{h}", "pc", "{o}"], "more_screens phone": ["{h}", "phone", "{o}"],
+    "shown_files pc": ["{h}", "pc", "{o}"], "shown_files phone": ["{h}", "phone", "{o}"], "share": ["{h}"], "share_screen pc": ["{h}", "pc", "{o}"], "share_screen phone": ["{h}", "phone", "{o}"],
     "knowledge": ["{h}"], "knowledge_screen pc": ["{h}", "pc", "{o}"], "knowledge_screen phone": ["{h}", "phone", "{o}"],
     "screens pc": ["{h}", "pc", "{o}"], "screens phone": ["{h}", "phone", "{o}"],
 }
@@ -38,7 +41,7 @@ def run(name: str) -> tuple[str, bool, float, str]:
     at = time.time()
     try:
         r = subprocess.run([sys.executable, "-u", str(HERE / (name.split()[0] + ".py")), *args], cwd=HERE.parent, env=env,
-                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
         text, good = r.stdout + r.stderr, r.returncode == 0 and "FAIL" not in r.stdout
     except subprocess.TimeoutExpired as exc:
         text, good = f"took too long\n{exc.stdout}", False

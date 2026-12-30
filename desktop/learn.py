@@ -50,7 +50,7 @@ def later(chat_id: str):
     global _worker
     from desktop import automations, titles    # they import the engine, which imports this module
     unnamed = titles.due(load_chat(chat_id))
-    if config.ATTACH or not (unnamed or _wanted(owner(chat_id) or "") or automations.of_chat(chat_id)):
+    if config.ATTACH or load_chat(chat_id).get("temporary") or not (unnamed or _wanted(owner(chat_id) or "") or automations.of_chat(chat_id)):
         return
     with _wake:
         _todo[chat_id] = time.time() + (min(QUIET, 2) if unnamed else QUIET)

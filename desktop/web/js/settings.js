@@ -6,9 +6,9 @@ $("#openSettings").onclick = () => openSettings("general");
 function openSettings(section = "general") {
   const nav = el("div", { class: "m-nav" });
   const content = el("div", { class: "m-content" });
-  const sections = isMember() ? { mine: "Your account" } : { general: "General", people: "People", identity: "Identity", models: "Models & keys", accounts: "Accounts", mcp: "Tools", advanced: "Advanced" };
+  const sections = isMember() ? { mine: "Your account" } : { general: "General", people: "People", identity: "Identity", models: "Models & keys", accounts: "Accounts", messengers: "Messengers", mcp: "Tools", share: "API", data: "Your data", advanced: "Advanced" };
   if (!sections[section]) section = Object.keys(sections)[0];
-  const show = k => { $$("button", nav).forEach(b => b.classList.toggle("active", b.dataset.k === k)); content.textContent = ""; ({ mine: sMine, people: sPeople, general: sGeneral, identity: sIdentity, models: sModels, accounts: sAccounts, mcp: sMcp, advanced: sAdvanced })[k](content); };
+  const show = k => { $$("button", nav).forEach(b => b.classList.toggle("active", b.dataset.k === k)); $(".active", nav).scrollIntoView({ block: "nearest", inline: "center" }); content.textContent = ""; ({ mine: sMine, share: sShare, messengers: sMessengers, data: sData, people: sPeople, general: sGeneral, identity: sIdentity, models: sModels, accounts: sAccounts, mcp: sMcp, advanced: sAdvanced })[k](content); };
   for (const [k, v] of Object.entries(sections)) nav.append(el("button", { "data-k": k, onclick: () => show(k) }, v));
   modal([el("div", { class: "m-head" }, "Settings", el("span", { class: "grow" }), el("button", { class: "icon-btn", onclick: closeModal }, icon("i-close"))),
     el("div", { class: "m-body" }, nav, content)]);
@@ -38,11 +38,14 @@ function sGeneral(c) {
   inj.onchange = () => saveSettings({ injection_guard: inj.checked }, inj.checked ? "Prompt injection protection is on" : "Prompt injection protection is off");
   const watch = el("input", { type: "checkbox" }); watch.checked = s.watch_pc;
   watch.onchange = () => saveSettings({ watch_pc: watch.checked });
+  const quick = el("input", { type: "checkbox" }); quick.checked = s.quick_ask;
+  quick.onchange = async () => { await saveSettings({ quick_ask: quick.checked }); quick.checked = S.state.settings.quick_ask; };
   c.append(field("Default working folder", cwd, "New chats start here. You can change it per chat with the folder chip."),
     field("Permissions", seg, "Ask first: you approve each command, file change and MCP server. Sky Wave always asks. Identity has finer choices."),
     startupField(), voiceField(),
     field("Prompt injection protection", el("label", { class: "check" }, inj, "Watch for hidden instructions in web pages, files and tools"), "When on, RioFlow warns you about suspicious text and then asks before every action that changes something. When off, a web page or file could trick RioFlow, so take care with Auto-approve."),
     field("This PC", el("label", { class: "check" }, watch, "Tell me when the PC needs me"), "RioFlow looks at memory, drives, frozen apps, Windows' error log and Windows Defender now and then, and sends you a message when something is wrong. Nothing leaves the PC."),
+    field("Quick question", el("label", { class: "check" }, quick, "Ctrl+Alt+Space opens RioFlow from anywhere"), "It works on this PC while RioFlow runs, also in the background."),
     field("Custom instructions", instr, "Added to every conversation."),
     el("button", { class: "btn primary", onclick: () => saveSettings({ default_cwd: cwd.value.trim(), instructions: instr.value }) }, "Save"));
 }

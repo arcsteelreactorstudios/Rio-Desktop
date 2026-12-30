@@ -32,7 +32,8 @@ _wrong: dict[str, list] = {}                   # name -> [how many, when it may 
 MAY = [(m, re.compile(p.replace("{cid}", "[^/]+") + "$")) for m, p in (
     ("GET", "/api/state"), ("GET", "/api/chats"), ("POST", "/api/chats"), ("GET", "/api/chats/find"),
     ("GET", "/api/chats/{cid}"), ("PATCH", "/api/chats/{cid}"), ("DELETE", "/api/chats/{cid}"),
-    ("GET", "/api/chats/{cid}/(version|details|context|events|rewind)"), ("POST", "/api/chats/{cid}/(rewind|send|retry|compact|stop)"),
+    ("GET", "/api/chats/{cid}/(version|details|context|events|rewind|export)"), ("POST", "/api/chats/{cid}/(rewind|send|retry|compact|stop|branch)"),
+    ("(GET|POST)", "/api/library/(prompts|assistants|notes)"), ("(GET|PUT|DELETE)", "/api/library/(prompts|assistants|notes)/[^/]+"),
     ("DELETE", "/api/chats/{cid}/queue/[^/]+"), ("POST", "/api/chats/{cid}/approvals/[^/]+"),
     ("GET", "/api/artifacts/{cid}/[^/]+"), ("GET", "/api/images/{cid}/[^/]+"),
     ("GET", "/api/memory"), ("POST", "/api/memory"), ("DELETE", "/api/memory/[^/]+"),
@@ -41,7 +42,7 @@ MAY = [(m, re.compile(p.replace("{cid}", "[^/]+") + "$")) for m, p in (
 
 
 def may(method: str, path: str) -> bool:
-    return any(m == method and p.match(path) for m, p in MAY)
+    return any(re.fullmatch(m, method) and p.match(path) for m, p in MAY)
 
 
 def _load() -> list[dict]:

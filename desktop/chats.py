@@ -24,8 +24,8 @@ def _file(cid: str) -> Path:
 
 
 def new_chat(cwd: str | None = None, provider: str | None = None, model: str | None = None,
-             effort: str | None = None, mode: str | None = None, owner: str = "") -> dict:
-    """owner: whose chat it is (desktop/people.py); "" is the admin."""
+             effort: str | None = None, mode: str | None = None, owner: str = "", **more) -> dict:
+    """owner: whose chat it is (desktop/people.py); "" is the admin. more: "temporary", "assistant"."""
     now = time.time()
     if not provider:
         provider, model = config.default_model().values()
@@ -33,7 +33,7 @@ def new_chat(cwd: str | None = None, provider: str | None = None, model: str | N
             "provider": provider, "model": model or ("rio" if provider == config.RIO_PROVIDER_ID else ""),
             "cwd": cwd or config.load()["default_cwd"], "messages": [], "todos": [],
             "effort": effort if effort in EFFORTS else config.load().get("effort", "medium"),
-            "mode": mode if mode in ("chat", "code") else "code", **({"owner": owner} if owner else {})}
+            "mode": mode if mode in ("chat", "code") else "code", **({"owner": owner} if owner else {}), **{k: v for k, v in more.items() if v}}
     _owners[chat["id"]] = owner
     save_chat(chat)
     return chat
@@ -43,12 +43,14 @@ def load_chat(cid: str) -> dict:
     return json.loads(config.patiently(lambda: _file(cid).read_text(encoding="utf-8")))
 
 
-def save_chat(chat: dict):
+def save_chat(chat: dict, touch: bool = True):
+    """touch: something was said in it, so it goes to the top of the list."""
     lock = _chat_locks.setdefault(chat["id"], threading.Lock())
     with lock:
         if chat["id"] in _gone:                      # deleted while its reply was still being written
             return
-        chat["updated"] = time.time()
+        if touch:
+            chat["updated"] = time.time()
         tmp = _file(chat["id"]).with_suffix(".tmp")
         tmp.write_text(json.dumps(chat, ensure_ascii=False), encoding="utf-8")
         config.patiently(lambda: tmp.replace(_file(chat["id"])))
@@ -84,7 +86,9 @@ def list_saved(who: str = "") -> list[dict]:
             if _summaries.get(f.stem, (None,))[0] != stamp:
                 c = load_chat(f.stem)
                 _summaries[f.stem] = (stamp, {**{k: c[k] for k in ("id", "title", "updated", "cwd", "provider", "model")},
-                                              "mode": mode_of(c), "helper_of": c.get("helper_of", ""), "unfinished": bool(unanswered(c))})
+                                              "mode": mode_of(c), "helper_of": c.get("helper_of", ""), "unfinished": bool(unanswered(c)),
+                                              "pinned": bool(c.get("pinned")), "archived": bool(c.get("archived")), "temporary": bool(c.get("temporary")),
+                                              "folder": c.get("folder", ""), "assistant": (c.get("assistant") or {}).get("name", "")})
             out.append(dict(_summaries[f.stem][1]))
         except (json.JSONDecodeError, KeyError, OSError):
             continue
@@ -124,6 +128,41 @@ def remove_chat(cid: str):
     undo.forget(cid)
     for kept in (config.IMAGES, config.HOME / "artifacts"):
         shutil.rmtree(kept / cid, ignore_errors=True)
+
+
+def branch(cid: str, ts: float | None = None, again: bool = False) -> dict:
+    """A copy that goes its own way. ts: only up to the reply to this message of the user; again: without that reply."""
+    chat = load_chat(cid)
+    messages = chat["messages"]
+    mine = [i for i, m in enumerate(messages) if m["role"] == "user" and not m.get("from")]
+    if again and not mine:
+        raise ValueError("There is no message to answer again.")
+    if ts is not None or again:
+        at = next((i for i in mine if ts is not None and abs(messages[i].get("ts", 0) - ts) < 0.0005), None) if ts is not None else mine[-1]
+        if at is None:
+            raise KeyError("that message")
+        messages = messages[:at + 1] if again else messages[:next((i for i in mine if i > at), len(messages))]
+    new = uuid.uuid4().hex[:12]
+    copy = {k: v for k, v in chat.items() if k in ("provider", "model", "cwd", "effort", "mode", "owner", "folder", "assistant", "temporary")}
+    copy.update(id=new, title=(re.sub(r" \(copy\)$", "", chat["title"])[:70] + " (copy)"), titled="user", created=time.time(), todos=[],
+                messages=json.loads(json.dumps(messages).replace(cid, new)))          # its pictures are copied too
+    for kept in (config.IMAGES, config.HOME / "artifacts"):
+        if (kept / cid).is_dir():
+            shutil.copytree(kept / cid, kept / new)
+    repair(copy)
+    _owners[new] = copy.get("owner", "")
+    save_chat(copy)
+    return copy
+
+
+def clear_temporary():
+    """When RioFlow starts: the temporary chats of last time go."""
+    for f in list(config.CHATS.glob("*.json")):
+        try:
+            if load_chat(f.stem).get("temporary"):
+                remove_chat(f.stem)
+        except (OSError, ValueError):
+            continue
 
 
 def saved_at(cid: str) -> int:

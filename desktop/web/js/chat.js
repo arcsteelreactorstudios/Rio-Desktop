@@ -3,6 +3,7 @@
 
 // ------------------------------------------------------------------ views
 function goHome() {
+  plainDraft();
   leaveAgents();
   if (S.chat && S.state) Object.assign(S.draft, S.state.default_model);          // a new chat starts with the default model
   voiceChat(""); swapDraft(S.chat?.id || "", "");
@@ -24,7 +25,7 @@ async function openChat(id, follow = false, last = S.chat?.id === id ? S.shown :
   if ((chat.mode || "code") !== S.mode) await setMode(chat.mode || "code", { home: false });
   if (!follow) leaveAgents();
   voiceChat(id, chat.run); swapDraft(S.chat?.id || "", id);
-  S.chat = chat; S.shown = last; S.cards = {}; S.aiBody = null; S.think = null;
+  S.chat = chat; drawDraft(); S.shown = last; S.cards = {}; S.aiBody = null; S.think = null;
   Object.assign(S.details, { outputs: chat.outputs || [], shells: chat.shells || [], undo: chat.undo || {}, more: {} });
   $("#home").classList.add("hidden"); $("#chatView").classList.remove("hidden");
   if (!$("#chatSlot").contains($("#composer"))) $("#chatSlot").append($("#composer"));     // moving it would close the keyboard
@@ -49,13 +50,21 @@ async function openChat(id, follow = false, last = S.chat?.id === id ? S.shown :
   if (!touch) input.focus();
   if (narrow.matches) showSide(false);
 }
+function leaveCleared() {                                     // a helper or worker that is done is cleared away: back to what it worked for
+  const c = S.chat;
+  if (!c?.helper_of || S.state.chats.some(x => x.id === c.id)) return;
+  const plan = c.helper_of.startsWith("plan-") && c.helper_of.slice(5);
+  if (!plan) return openChat(c.helper_of);
+  goHome(); if (planOf(plan)) planPage(plan);
+}
 // follow along when the same chat moves on another screen (phone and PC)
 setInterval(async () => {
   if (document.hidden || !S.state) return;
   if (!S.chat || S.running) { S.saved = null; return; }
   const id = S.chat.id;
   const v = await api(`/chats/${id}/version`, { wait: 8000 }).catch(() => null);
-  if (!v || S.chat?.id !== id || S.running) return;
+  if (S.chat?.id !== id || S.running) return;
+  if (!v) return leaveCleared();
   const before = S.saved; S.saved = v.saved;
   if (v.active || (before && before !== v.saved)) openChat(id, true);
 }, 2500);
@@ -116,6 +125,7 @@ async function send(said) {                                  // said: spoken in 
   try {
     if (!S.chat) {
       const c = await api("/chats", { method: "POST", body: { ...S.draft, mode: S.mode } });
+      plainDraft();
       await openChat(c.id);
     }
     const id = S.chat.id;
@@ -267,10 +277,11 @@ function handle(ev) {
     case "error": $$(".compacting").forEach(b => b.remove()); if (S.aiBody) $(".thinking", S.aiBody)?.remove(); finishThink(); $$(".drafting").forEach(d => d.remove()); retryBox(ev.message); break;
     case "done":
       if (S.aiBody) $(".thinking", S.aiBody)?.remove(); finishText();
+      if (ev.files?.length) { (S.aiBody || lastAiBody()).append(fileCards(ev.files)); scrollEnd(); }
       Object.values(S.cards).filter(c => c.state === "running" || c.state === "wait").forEach(c => setState(c, "err"));
       $$("#transcript .approval").forEach(b => b.remove());
       S.running = false; S.aiBody = null; updateSend(); renderNext(); stopStream();
-      refreshState().then(() => { const c = S.chat; if (c?.helper_of && !S.state.chats.some(x => x.id === c.id)) openChat(c.helper_of); }); break;      // a helper that is done is cleared away
+      refreshState().then(leaveCleared); break;
   }
 }
 function endBlock() {                                       // a message lands in the middle of RioFlow's work

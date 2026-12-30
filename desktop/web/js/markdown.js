@@ -13,6 +13,7 @@ function md(src) {
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, "$1<em>$2</em>")
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/\[([^\]]+)\]\((?:file:\/*)?([A-Za-z]:[\\/][^)]+|\/workspace\/[^)]+)\)/g, '<code title="$2">$1</code>')      // a file: shown under the reply
     .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
   const out = []; const lines = src.split("\n"); let i = 0;
   while (i < lines.length) {
