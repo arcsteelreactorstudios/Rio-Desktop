@@ -39,7 +39,7 @@ const TOOL_LABEL = {
   schedule_task: "Schedule task", list_tasks: "Scheduled tasks", delete_task: "Delete task", wake_me: "Wake up later", stop_agent: "Stop a helper", show_artifact: "Show", show_3d: "Show in 3D", make_picture: "Make a picture", ask_model: "Ask another model", check_pc: "Check the PC", smart_device: "Smart home", notify_user: "Message you",
   email_search: "Search email", email_read: "Read email", email_send: "Send email", browser_navigate: "Browse", browser_snapshot: "Look at page", browser_click: "Click",
   browser_type: "Type", browser_press_key: "Press key", browser_scroll: "Scroll", browser_read_text: "Read page",
-  request_sky_wave: "Sky Wave", start_project: "New project folder", desktop_snapshot: "Look at window", desktop_click: "Click", desktop_type: "Type",
+  request_sky_wave: "Sky Wave", start_project: "New project folder", desktop_snapshot: "Read window", desktop_look: "Look at window", desktop_click: "Click", desktop_type: "Type",
   desktop_press_keys: "Keys", desktop_scroll: "Scroll", desktop_focus_window: "Switch window", launch_app: "Launch app",
   get_current_datetime: "Date & time", get_weather: "Weather", calculator: "Calculate", save_memory: "Remember",
   recall_memory: "Recall", forget_memory: "Forget", update_identity: "Update identity",

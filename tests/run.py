@@ -14,7 +14,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 TOP = Path(tempfile.mkdtemp(prefix="rio-tests-"))
 TESTS = {                                      # name: arguments ({h}: its RioFlow home, {o}: a folder for pictures)
-    "updates": ["{h}"], "laptop": ["{h}"], "laptop_screen pc": ["{h}", "pc", "{o}"], "laptop_screen phone": ["{h}", "phone", "{o}"], "accounts": ["{h}", "{o}"], "first_run": ["{h}"], "models": ["{h}"], "compacting": ["{h}"], "questions": ["{h}"],
+    "updates": ["{h}"], "sky": ["{h}"], "laptop": ["{h}"], "laptop_screen pc": ["{h}", "pc", "{o}"], "laptop_screen phone": ["{h}", "phone", "{o}"], "accounts": ["{h}", "{o}"], "first_run": ["{h}"], "models": ["{h}"], "compacting": ["{h}"], "questions": ["{h}"],
     "long_jobs": ["{h}"], "lost_line": ["{h}"], "two_chats": ["{h}"], "read_again": ["{h}"], "documents_read": ["{h}"], "planned": ["{h}"],
     "by_itself": ["{h}"], "other_apps": ["{h}"], "attack": ["{h}", "{o}"], "agents pc": ["{h}", "pc", "{o}"], "agents phone": ["{h}", "phone", "{o}"], "voice pc": ["{h}", "pc", "{o}"], "voice phone": ["{h}", "phone", "{o}"], "scrolling pc": ["{h}", "pc", "{o}"], "scrolling phone": ["{h}", "phone", "{o}"], "new_screens": ["{h}", "{o}"],
     "catalogue": ["{h}", "{o}"], "growing": ["{h}"], "people": ["{h}", "{o}"], "kali_on": ["{h}"], "rewind": ["{h}", "{o}"], "first_model pc": ["{h}", "pc", "{o}"], "first_model phone": ["{h}", "phone", "{o}"], "companion": ["{h}", "{o}"],

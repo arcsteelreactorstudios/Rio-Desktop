@@ -15,13 +15,13 @@ function places() {
 }
 const placeSub = id => (!id ? "where RioFlow and its model run" : id === companion() ? (placeOn(id) ? "the computer you are using now" : "this computer: first switch on “Let RioFlow work on this computer” at the bottom of this window") : placeOn(id) ? "connected" : "not reachable now");
 
-/** Asks where a new chat works: an id, "" for the PC that runs RioFlow, or null when it was closed. */
-function askPlace() {
+/** Asks where a new chat (or something else, in its own words) works: an id, "" for the PC that runs RioFlow, or null when it was closed. */
+function askPlace(words = "Its files, commands and apps for this chat. You can change it later under Details.") {
   return new Promise(done => {
     let at = null;
     const pick = id => { at = id; box.close(); };
     const box = el("dialog", { class: "ask", "aria-label": "Where should RioFlow work?" }, el("div", { class: "ask-in-box" }, el("div", { class: "ask-t" }, "Where should RioFlow work?"),
-      el("div", { class: "ask-x" }, "Its files, commands and apps for this chat. You can change it later under Details."),
+      el("div", { class: "ask-x" }, words),
       el("div", { class: "places" }, places().map(id => el("button", { class: "btn place", onclick: () => pick(id) }, icon("i-laptop"), el("span", {}, el("b", {}, placeName(id, true)), el("small", {}, placeSub(id))))))));
     box.addEventListener("keydown", e => e.stopPropagation());
     box.addEventListener("close", () => { box.remove(); done(at); });
@@ -39,9 +39,10 @@ function placeMenu(anchor) {
   } }))]);
 }
 /** The same choice in a form. */
-function placePick(now = "") {
+function placePick(now = "", ask = false) {                 // ask: nothing is chosen until the user does
   const pick = el("select", { "aria-label": "Works on" }, [...new Set([...places(), now || ""])].map(id => el("option", { value: id }, placeName(id, true) + (placeOn(id) ? "" : " (not reachable now)"))));
-  pick.value = now || "";
+  if (ask) pick.prepend(el("option", { value: "?" }, "Ask me at the first run"));
+  pick.value = ask ? "?" : now || "";
   return pick;
 }
 const placeField = pick => field("Works on", pick, "The computer whose files, commands and apps it uses. For a laptop: open RioFlow Companion there and switch on “Let RioFlow work on this computer”.");

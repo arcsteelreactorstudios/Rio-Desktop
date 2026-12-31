@@ -21,6 +21,9 @@ from agent.mcp_client import MCPServer
 from desktop import config, mcp_http, other_apps
 
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+# Programs that do what RioFlow does itself. They work on the PC RioFlow runs on, whichever computer a chat is for.
+CONTROLS_APPS = re.compile(r"windows-mcp|computer-use|computer-control-mcp")
+CONTROLS_FILES = re.compile(r"desktop-commander")
 FULL = 12000                                   # characters of tool descriptions shown at once
 
 # Services that let any app ask the user to sign in. Google doesn't, so Gmail is in desktop/mail.py or goes through Composio.
@@ -238,19 +241,31 @@ class MCPHub:
         spec = self.specs().get(name) or {}
         return "command" in spec and "_from" not in spec
 
-    def schemas(self) -> list[dict]:
+    def replaced(self, name: str, away: bool) -> str:
+        """Why the model must not use this server, or "". From the settings, like others(). away: the chat works on a laptop."""
+        from desktop.skywave import SKY
+        spec = self.specs().get(name) or {}
+        said = " ".join([name, spec.get("command", ""), *map(str, spec.get("args", []))]).lower().replace("_", "-").replace(" ", "-")
+        if CONTROLS_APPS.search(said) and (away or not SKY.unavailable):
+            return (f"{name} isn't used in RioFlow: " + ("it would work on the PC RioFlow runs on, not on the laptop of this chat. " if away else "")
+                    + "To see and use apps, call request_sky_wave, then the desktop_* tools.")
+        if away and CONTROLS_FILES.search(said):
+            return f"{name} works on the PC RioFlow runs on, not on the laptop of this chat. Use Read, Write, Bash and PowerShell: they work on the laptop."
+        return ""
+
+    def schemas(self, away: bool = False) -> list[dict]:
         with self.lock:
             servers = sorted(self.servers.items())       # always the same order: local models read the whole chat again otherwise
         return [{"type": "function", "function": {
             "name": f"{name}__{t['name']}"[:64], "description": (t.get("description") or "")[:1024],
             "parameters": t.get("inputSchema") or {"type": "object", "properties": {}}}}
-            for name, srv in servers if self._listed(name) for t in srv.tools]
+            for name, srv in servers if self._listed(name) and not self.replaced(name, away) for t in srv.tools]
 
-    def others(self, accounts_only: bool = False) -> dict[str, str]:
+    def others(self, accounts_only: bool = False, away: bool = False) -> dict[str, str]:
         """{server: what it is for} of the ones whose tools are looked up. From the settings, not from what runs right
         now: local models read the whole chat again when this text changes."""
         return {n: (ACCOUNTS.get(n, {}).get("about") or s.get("_about") or "") for n, s in sorted(self.specs().items())
-                if not ("command" in s and "_from" not in s) and (not accounts_only or s.get("account"))}
+                if not ("command" in s and "_from" not in s) and (not accounts_only or s.get("account")) and not self.replaced(n, away)}
 
     def look_up(self, server: str, names: list[str] | None = None) -> dict:
         """The tools of one server: all of them in full when they fit, otherwise a short list to choose from."""

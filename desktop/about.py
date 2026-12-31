@@ -99,7 +99,7 @@ TOPICS = {
     "browser": ("the browser pane", """
 - The Browser tab of the side panel is a real browser that you and the assistant share. Sign in there yourself when a site needs it; the assistant doesn't type passwords. Checks for humans (CAPTCHA) are also yours to do."""),
     "sky_wave": ("using the PC's screen and apps", """
-- With Sky Wave the assistant sees app windows, clicks, types and opens programs on this PC. It asks every time before it switches on. Ctrl+Alt+X stops it anywhere."""),
+- With Sky Wave the assistant sees app windows, clicks, types and opens programs on this PC. It asks every time before it switches on. Ctrl+Alt+X stops it anywhere. It can use windows on every screen, and the Sky Wave pane shows the screen with the window it works in. Connected programs that do the same, such as Windows-MCP, are left out for it. On a laptop a small bar with Stop shows in a lower corner; it can be dragged."""),
     "tools": ("connected programs, skills, own tools, email, smart home, pictures", """
 - Settings > Tools: connect programs (MCP servers), or paste a GitHub link in a chat and ask to add it. RioFlow can also use the tools set up in other AI apps on this PC. Skills are saved ways of doing a job; own tools are small programs the assistant made for itself. Smart home devices and making pictures are set up there too.
 - Settings > Accounts: email and online services. RioFlow always shows an email before it is sent."""),

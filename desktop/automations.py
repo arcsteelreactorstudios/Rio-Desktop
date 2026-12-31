@@ -83,9 +83,25 @@ def find(name: str) -> dict:
     return hits[0]
 
 
+def place(auto: dict) -> str | None:
+    """The computer it runs on ("": this PC), or None when nobody has chosen one yet."""
+    if "computer" in auto:
+        return auto["computer"]
+    try:                                       # one from before there was a choice: where the user put its chat
+        return (auto["chat"] and load_chat(auto["chat"]).get("computer")) or None
+    except FileNotFoundError:
+        return None
+
+
+def moved(cid: str, computer: str, cwd: str):
+    """The user chose another computer in its chat: later runs stay there."""
+    if auto := of_chat(cid):
+        _change(auto["id"], {"computer": computer, "cwd": cwd})
+
+
 def public(auto: dict) -> dict:
     study = auto["study"]
-    return {**{k: auto[k] for k in ("id", "title", "chat", "runs", "last", "mode")}, "computer": auto.get("computer", ""), "learned": len(auto["fixes"]), "running": bool(auto["chat"]) and engine.is_active(auto["chat"]),
+    return {**{k: auto[k] for k in ("id", "title", "chat", "runs", "last", "mode")}, "computer": place(auto), "learned": len(auto["fixes"]), "running": bool(auto["chat"]) and engine.is_active(auto["chat"]),
             "study": study and {k: study.get(k) for k in ("state", "doing", "done", "total", "problem")}}
 
 
@@ -177,7 +193,10 @@ def run(aid: str, note: str = "") -> str:
             raise RuntimeError("RioFlow is still watching the video for this automation.")
         if not (auto["told"] or auto["steps"]):
             raise ValueError("This automation hasn't been taught yet.")
-        far = auto.get("computer") or ""
+        far = place(auto)
+        if far is None and any(x["on"] for x in laptops.public()):
+            raise RuntimeError("Nobody has chosen yet on which computer this automation works. Press Run under Automations once: RioFlow asks, and remembers it.")
+        far = far or ""
         where = laptops.folder(far, auto["cwd"]) if far else ""          # says so now when that computer can't be used
         cid = tasks.chat_for(auto)
         chat = load_chat(cid)
@@ -214,7 +233,7 @@ def brief(aid: str, run: int, note: str) -> str:
     if note:
         out.append(f"For this run the user adds:\n{note}")
     return "\n\n".join(out) + (
-        "\n</automation>\n(The user started or planned this automation. Do it now, without asking whether to start. Reach the same result as you were taught, but adapt: "
+        "\n</automation>\n(The user started or planned this automation. Do it now, on the computer this chat works on, without asking whether to start. Reach the same result as you were taught, but adapt: "
         "windows, pages, names and dates can look different today. Check after each step that it worked. If something doesn't work, use what earlier runs learned, "
         "then try another sensible way. If you are still stuck, or something could do harm or isn't clear, ask the user with AskUserQuestion: they get a message "
         "and may answer later. As soon as something you or the user found gets you past a problem, keep it with automation_learned, so that no later run asks "

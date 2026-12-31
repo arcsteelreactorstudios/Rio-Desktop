@@ -16,7 +16,7 @@ from pathlib import Path
 
 from desktop import chats, config, devices
 
-APPS = {"desktop_snapshot", "desktop_click", "desktop_type", "desktop_press_keys", "desktop_scroll", "desktop_focus_window", "launch_app"}
+APPS = {"desktop_snapshot", "desktop_look", "desktop_click", "desktop_type", "desktop_press_keys", "desktop_scroll", "desktop_focus_window", "launch_app"}
 FAR = {"Read", "Write", "Edit", "Glob", "Grep", "Bash", "PowerShell", "BashOutput", "KillShell", "run_python"} | APPS
 HOLD, GONE = 20, 45                             # seconds a laptop waits for work at a time, and after which it counts as away
 _all: dict[str, "Laptop"] = {}
@@ -129,14 +129,19 @@ def folder(lid: str, path: str = "") -> str:
 
 def use(ctx, tool: str, args: dict):
     """One of the FAR tools, for a chat that works on a laptop."""
-    out = call(ctx.computer, tool, args, ctx.cwd, ctx.chat_id, ctx.stopped)
+    try:
+        out = call(ctx.computer, tool, args, ctx.cwd, ctx.chat_id, ctx.stopped)
+    except RuntimeError as exc:
+        if "KeyError" in str(exc) and tool == "desktop_look" or "bad arguments" in str(exc) and "px" in args:
+            raise RuntimeError(f"RioFlow Companion on {name(ctx.computer)} is too old for pictures of windows. Tell the user to update it.") from None
+        raise
     if isinstance(out, dict) and "file" in out and "data" in out:          # a picture or document: this PC knows how to read it
         from desktop import tools
         with tempfile.TemporaryDirectory(prefix="rio-far-") as t:
             path = Path(t) / Path(out["file"]).name
             path.write_bytes(base64.b64decode(out["data"]))
             got = tools.t_read(ctx, str(path), args.get("offset"), args.get("limit"))
-        return {**got, "file": out["file"]} if isinstance(got, dict) and "file" in got else got
+        return {**got, **{k: v for k, v in out.items() if k != "data"}} if isinstance(got, dict) and "file" in got else got
     return out
 
 

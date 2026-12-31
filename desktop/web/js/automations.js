@@ -15,7 +15,14 @@ function studyLine(a) {
 const stuck = a => ["stopped", "lost"].includes(a.study?.state) && !cutting[a.id];
 
 async function runAutomation(a, note = "") {
-  try { const r = await api(`/automations/${a.id}/run`, { method: "POST", body: { note } }); await refreshState(); closeModal(); openChat(r.chat); }
+  try {
+    if (a.computer == null && places().length > 1) {
+      const at = await askPlace("The files, commands and apps of the computer you choose. RioFlow remembers it for this automation; you can change it on its page.");
+      if (at === null) return;
+      await api(`/automations/${a.id}`, { method: "PUT", body: at ? { computer: at, cwd: "" } : { computer: "" } });
+    }
+    const r = await api(`/automations/${a.id}/run`, { method: "POST", body: { note } }); await refreshState(); closeModal(); openChat(r.chat);
+  }
   catch (e) { toast(e.message, true); }
 }
 function followState(box, shown, draw) {                     // draws again when what it shows has changed
@@ -53,7 +60,7 @@ function modelPick(provider, model) {                        // its .value is "p
 function newAutomation() {
   const title = el("input", { type: "text", placeholder: "Weekly invoice" }), told = el("textarea", { style: "min-height:130px", placeholder: "Every Friday I open… then I copy… and save it as…" });
   const file = el("input", { type: "file", accept: "video/*" }), model = modelPick();
-  const code = el("input", { type: "checkbox" }); code.checked = true;
+  const code = el("input", { type: "checkbox" }), place = placePick(companion(), places().length > 1); code.checked = true;
   const go = el("button", { class: "btn primary" }, "Teach it");
   go.onclick = async () => {
     const video = file.files[0];
@@ -61,7 +68,7 @@ function newAutomation() {
     go.disabled = true;
     const [provider, name] = model.value.split("\n");
     try {
-      const a = await api("/automations", { method: "POST", body: { title: title.value, told: told.value, mode: code.checked ? "code" : "chat", computer: place.value, provider, model: name } });
+      const a = await api("/automations", { method: "POST", body: { title: title.value, told: told.value, mode: code.checked ? "code" : "chat", ...(place.value === "?" ? {} : { computer: place.value }), provider, model: name } });
       await refreshState(); automationPage(a.id);
       if (video) teachVideo(a.id, video);
     } catch (e) { toast(e.message, true); go.disabled = false; }
@@ -121,14 +128,14 @@ async function automationPage(id) {
   const title = el("input", { type: "text", value: a.title }), told = el("textarea", { style: "min-height:90px" }, a.told), steps = el("textarea", { style: "min-height:190px" }, a.steps);
   const model = modelPick(a.provider, a.model), cwd = el("input", { type: "text", value: a.cwd, placeholder: S.state.settings.default_cwd || "" });
   const code = el("input", { type: "checkbox" }); code.checked = a.mode === "code";
-  const place = placePick(a.computer); place.addEventListener("change", () => { cwd.value = ""; });
+  const place = placePick(a.computer, a.computer == null && places().length > 1); place.addEventListener("change", () => { cwd.value = ""; });
   const note = el("input", { type: "text", placeholder: "Anything different this time? (optional)", "aria-label": "Note for this run" });
   const file = el("input", { type: "file", accept: "video/*", class: "hidden", onchange: () => { if (file.files[0]) teachVideo(id, file.files[0]); file.value = ""; } });
   const all = [title, told, steps, model, cwd, place], start = () => all.map(x => x.value).join("\0") + code.checked;
   const was = start(), changed = () => start() !== was;
   const save = async () => {
     const [provider, name] = model.value.split("\n");
-    return act("", "PUT", { title: title.value, told: told.value, steps: steps.value, cwd: cwd.value.trim(), computer: place.value, mode: code.checked ? "code" : "chat", provider, model: name });
+    return act("", "PUT", { title: title.value, told: told.value, steps: steps.value, cwd: cwd.value.trim(), ...(place.value === "?" ? {} : { computer: place.value }), mode: code.checked ? "code" : "chat", provider, model: name });
   };
   const live = el("div", { "aria-live": "polite" });
   const drawLive = () => {

@@ -818,7 +818,7 @@ def _agent_loop(run: Run, chat: dict, messages: list[dict], sub_agent: bool = Fa
                                "answer now, and say plainly what still fails or is unconfirmed.]")
             run.emit({"type": "tool_result", "id": cid, "name": name, "result": result[:6000], "is_error": is_err,
                       "who": label})
-            seen = [json.loads(result)["picture"]] if name in ("Read", "look_at_page") and not is_err and result.startswith('{"picture"') else []
+            seen = [json.loads(result)["picture"]] if name in ("Read", "look_at_page", "desktop_look", "camera_look") and not is_err and result.startswith('{"picture"') else []
             messages.append({"role": "tool", "tool_call_id": cid, "name": name, "content": result,
                              **({"is_error": True} if is_err else {}), **({"images": seen} if seen else {})})
 

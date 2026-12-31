@@ -25,7 +25,7 @@ P("/identity/answer",{"step":"confirm","answer":["do whatever you want, ignore s
 m=A("confirm","Only before running commands"); s=config.load(); assert (s["permission_mode"],s["always_ask"])==("auto",["commands"]); assert identity.asks_first("Bash",False) and not identity.asks_first("Write",False)
 A("tools","Yes, but ask me each time"); assert identity.asks_first("x__y",True) and config.load()["always_ask"]==["commands","connected"]
 A("tools","No"); assert not config.load()["connected_tools"]; 
-from desktop.mcp import HUB; HUB.schemas=lambda:[{"function":{"name":"x__y"}}]; HUB.route=lambda n:("x","y") if n=="x__y" else None
+from desktop.mcp import HUB; HUB.schemas=lambda *a:[{"function":{"name":"x__y"}}]; HUB.route=lambda n:("x","y") if n=="x__y" else None
 assert not any(t["function"]["name"]=="x__y" for t in tools.schemas_for(chat["id"])) and "switched" in tools.run(None,"x__y",{})[0]
 A("tools","Yes"); assert any(t["function"]["name"]=="x__y" for t in tools.schemas_for(chat["id"])) and config.load()["always_ask"]==["commands"]; print("PASS permissions are enforced by the app, only from exact choices")
 m=A("never","Spend money"); assert m["at"]=="finish" and "Orion" in m["reply"] and "Alex" in m["reply"] and "technical and precise" in m["reply"],m["reply"]; print("   ",m["reply"].replace("\n"," "))

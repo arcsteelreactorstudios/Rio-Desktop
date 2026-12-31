@@ -11,7 +11,7 @@ from pathlib import Path
 from fastapi import APIRouter, Body, Request
 from fastapi.responses import FileResponse, StreamingResponse
 
-from desktop import artifacts, chats, config, engine, laptops, library, people, prompts, shown, transfer, undo
+from desktop import artifacts, automations, chats, config, engine, laptops, library, people, prompts, shown, transfer, undo
 from desktop.skywave import SKY
 
 routes = APIRouter()
@@ -247,7 +247,10 @@ def patch_chat(request: Request, cid: str, body: dict = Body(...)):
     changes.update({k: body[k] for k in ("pinned", "archived") if isinstance(body.get(k), bool)})
     if "folder" in body:
         changes["folder"] = " ".join(str(body["folder"] or "").split())[:40]
+    was = chat.get("computer", "")
     chat = engine.change_chat(cid, changes, touch=not set(changes) <= {"pinned", "archived", "folder"})
+    if chat.get("computer", "") != was:
+        automations.moved(cid, chat.get("computer", ""), chat["cwd"])
     return {**{k: chat.get(k) for k in ("id", "title", "provider", "model", "effort")}, "cwd": "" if request.state.who else chat["cwd"], "computer": chat.get("computer", "")}
 
 

@@ -2,7 +2,7 @@
 and PyInstaller for the helper that works on that computer when its user allows it (helper.py).
 
     .venv/Scripts/python packaging/companion/build.py
-    ISCC.exe packaging/companion/companion.iss          # its installer: packaging/Output/RioFlowCompanionSetup-1.3.0.exe
+    ISCC.exe packaging/companion/companion.iss          # its installer: packaging/Output/RioFlowCompanionSetup-1.4.0.exe
 """
 import os
 import shutil

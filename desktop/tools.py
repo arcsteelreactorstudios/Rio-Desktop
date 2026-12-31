@@ -215,7 +215,11 @@ def t_start_project(ctx, name):
 
 
 def misplaced(ctx, name: str, args: dict) -> str:
-    """Why a new file may not go where the model wants it, or "". Only what would litter the user's home folder is refused."""
+    """Why this call would do the wrong thing, or "". A new file: only what would litter the user's home folder is refused."""
+    if name == "request_sky_wave" and SKY.is_on(ctx.chat_id):
+        return "Sky Wave is on already: go on with desktop_snapshot, or launch_app for another app."
+    if (found := HUB.route(name)) and (why := HUB.replaced(found[0].name, bool(ctx.computer))):
+        return why
     if name != "Write" or not args.get("file_path") or not loose({"cwd": ctx.cwd, "computer": ctx.computer}):
         return ""
     path = _path(ctx, str(args["file_path"]))
@@ -309,6 +313,8 @@ def unwrap(name: str, args: dict) -> tuple[str, dict]:
 def t_server_tools(ctx, server, tools=None):
     if not config.load()["connected_tools"]:
         return {"error": "The user has switched connected tools off."}
+    if server and (why := HUB.replaced(str(server), bool(ctx.computer))):
+        return {"error": why}
     if server and server == KALI.server() and (error := KALI.turn_on(ctx.stopped)):
         return {"error": error}
     return json.dumps(HUB.look_up(str(server), tools if isinstance(tools, list) else None), ensure_ascii=False)[:60000]
@@ -541,8 +547,7 @@ def t_request_sky(ctx, reason, app=None):
     engine.start_skywave(ctx.chat_id)
     ctx.emit({"type": "skywave", "on": True})
     ctx.emit({"type": "pane", "pane": "skywave"})
-    out = {"sky_wave": "on", "note": "Desktop tools are now available: desktop_snapshot, desktop_click, "
-                                     "desktop_type, desktop_press_keys, desktop_scroll, desktop_focus_window, launch_app."}
+    out = {"sky_wave": "on", "note": "The desktop_* tools and launch_app work now."}
     if app:
         out["launch"] = laptops.use(ctx, "launch_app", {"app": app}) if ctx.computer else SKY.launch(app)
     return out
@@ -559,8 +564,17 @@ def t_d_snap(ctx, window=None):
     return _sky(ctx, SKY.snapshot, window)
 
 
-def t_d_click(ctx, ref=None, x=None, y=None, button="left", double=False):
-    return _sky(ctx, SKY.click, ref, x, y, button, double)
+def t_d_look(ctx, window=None):
+    if not providers.sees(config.get_provider(chats.load_chat(ctx.chat_id)["provider"])):
+        return {"error": "This model can't see pictures. Go by desktop_snapshot."}
+    out = _sky(ctx, SKY.look, window)
+    if "data" not in out:
+        return out
+    return {"picture": chats.save_picture(ctx.chat_id, "data:image/jpeg;base64," + out.pop("data")), **out}
+
+
+def t_d_click(ctx, ref=None, x=None, y=None, button="left", double=False, px=None, py=None):
+    return _sky(ctx, SKY.click, ref, x, y, button, double, px, py)
 
 
 def t_d_type(ctx, text, ref=None, clear=False, enter=False):
@@ -879,9 +893,11 @@ PEER_TOOLS = ["list_chats", "read_chat", "message_chat"]
 SKY_TOOLS = {
     "desktop_snapshot": (_fn("desktop_snapshot", "List the numbered controls (buttons, fields, menu items, text) of "
                              "the target window, and the other open windows. Pass `window` (part of a title) to "
-                             "switch target.", {"window": S}), t_d_snap),
-    "desktop_click": (_fn("desktop_click", "Click a control by number from the latest desktop_snapshot, or screen "
-                          "pixels x,y.", {"ref": REF, "x": I, "y": I,
+                             "switch target. It reads windows on every screen.", {"window": S}), t_d_snap),
+    "desktop_look": (_fn("desktop_look", "See the target window as a picture. Slow: only when desktop_snapshot doesn't show what you need, "
+                         "for example in an app that draws its own buttons.", {"window": S}), t_d_look),
+    "desktop_click": (_fn("desktop_click", "Click a control by number from the latest desktop_snapshot, or a place on the latest "
+                          "desktop_look picture: px and py, each 0 to 1000 from its left and top. x and y are screen pixels. The result says what changed.", {"ref": REF, "px": I, "py": I, "x": I, "y": I,
                                           "button": {"type": "string", "enum": ["left", "right"]}, "double": B}),
                       t_d_click),
     "desktop_type": (_fn("desktop_type", "Type text into the focused control, or into control `ref`. clear empties it "
@@ -924,11 +940,11 @@ def _with_list(name: str, heading: str, entries: dict[str, str]) -> dict:
         f"- {n}" + (f": {' '.join(about.split())[:500]}" if about else "") for n, about in entries.items())}}
 
 
-def _connected(mode: str, chat_id: str = "") -> list[dict]:
+def _connected(mode: str, chat_id: str = "", away: bool = False) -> list[dict]:
     """The tools for what the user connected: email, other servers and skills. Only there when there is something."""
     from desktop import automations
     out = [TOOLS[n][0] for n in EMAIL_TOOLS] if mail.accounts() else []
-    if config.load()["connected_tools"] and (servers := HUB.others(accounts_only=mode == "chat")):
+    if config.load()["connected_tools"] and (servers := HUB.others(mode == "chat", away)):
         out += [_with_list("mcp_server_tools", "Connected servers:", servers), TOOLS["mcp_use_tool"][0]]
     if mode == "code" and config.load()["connected_tools"] and KALI.server():
         out.append(TOOLS["turn_on_kalibridge"][0])
@@ -964,15 +980,14 @@ def schemas_for(chat_id: str, sub_agent: bool = False, mode: str = "code") -> li
         return [TOOLS[n][0] for n in MEMBER_TOOLS]
     if mode == "chat":
         return [TOOLS[n][0] for n in CHAT_TOOLS if n in TOOLS] + _connected(mode, chat_id)
-    names = [n for n in TOOLS if n not in ("mcp_server_tools", "mcp_use_tool", "turn_on_kalibridge", "Skill", "own_tool", "automation_learned", "make_picture", "ask_model", "smart_device", "search_knowledge", *PLAN_TOOLS, *EMAIL_TOOLS, *HOME_TOOLS)
-             and not (n in SKY_TOOLS and not SKY.is_on(chat_id))]
-    if SKY.is_on(chat_id):
-        names.remove("request_sky_wave")
+    names = [n for n in TOOLS if n not in ("mcp_server_tools", "mcp_use_tool", "turn_on_kalibridge", "Skill", "own_tool", "automation_learned", "make_picture", "ask_model", "smart_device", "search_knowledge", *PLAN_TOOLS, *EMAIL_TOOLS, *HOME_TOOLS)]
+    # The Sky Wave tools are there before it is on too: a local model reads the whole chat again when the list changes.
     try:
         chat = chats.load_chat(chat_id) if chat_id else None
     except FileNotFoundError:                       # deleted a moment ago
         chat = None
-    if chat and chat.get("computer"):
+    away = bool(chat and chat.get("computer"))
+    if away:
         names = [n for n in names if n not in HERE_ONLY]
     if chat and not loose(chat):
         names.remove("start_project")
@@ -982,7 +997,7 @@ def schemas_for(chat_id: str, sub_agent: bool = False, mode: str = "code") -> li
     from desktop import plans
     if plans.works(chat_id):
         names += PLAN_TOOLS
-    return [TOOLS[n][0] for n in names] + _connected(mode, "" if sub_agent else chat_id) + (HUB.schemas() if config.load()["connected_tools"] else [])
+    return [TOOLS[n][0] for n in names] + _connected(mode, "" if sub_agent else chat_id, away) + (HUB.schemas(away) if config.load()["connected_tools"] else [])
 
 
 # Tools that only look: a model turn's calls to these (and sub-agents) run at the same time.

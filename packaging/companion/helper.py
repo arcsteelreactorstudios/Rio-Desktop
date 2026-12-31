@@ -19,11 +19,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))       # run from source: desktop/ is two folders up
 from desktop import hands  # noqa: E402
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 BIGGEST = 40_000_000                            # bytes of a picture or document that is read
 FILES = {"Write": hands.t_write, "Edit": hands.t_edit, "Glob": hands.t_glob, "Grep": hands.t_grep, "Bash": hands.t_bash, "PowerShell": hands.t_powershell,
          "BashOutput": hands.t_bash_output, "KillShell": hands.t_kill_shell, "run_python": hands.t_run_python}
-APPS = {"desktop_snapshot": "snapshot", "desktop_click": "click", "desktop_type": "type_text", "desktop_press_keys": "press_keys", "desktop_scroll": "scroll",
+APPS = {"desktop_snapshot": "snapshot", "desktop_look": "look", "desktop_click": "click", "desktop_type": "type_text", "desktop_press_keys": "press_keys", "desktop_scroll": "scroll",
         "desktop_focus_window": "focus_window", "launch_app": "launch"}
 _out = threading.Lock()
 
@@ -166,6 +166,7 @@ class Helper:
     def _apps(self):
         from desktop import skywave
         skywave.OWN_PIDS.update({os.getpid(), self.window})
+        skywave.SKY.make_way = self._make_way
         while True:
             job, answer = self.apps.get()
             try:
@@ -175,6 +176,12 @@ class Helper:
             except Exception as exc:
                 answer.put({"error": f"{type(exc).__name__}: {exc}"})
 
+    @staticmethod
+    def _make_way(x: int, y: int):
+        """The Companion's bar must not catch a click that is meant for the window under it."""
+        say(click=[x, y])
+        time.sleep(0.15)
+
     def _do(self, job: dict):
         tool, args = job["tool"], job["args"] or {}
         if tool == "folder":
@@ -183,15 +190,16 @@ class Helper:
             return hands.project_folder(args["name"])
         if tool == "sky":
             self.sky = bool(args["on"])
+            if not self.sky:
+                from desktop.skywave import SKY
+                SKY.off()
             say(sky=self.sky)
             return True
         if tool == "frame":
             if not self.sky:
                 raise RuntimeError("Sky Wave is off on this computer")
-            from desktop.screen import Screen
-            with Screen(1600) as screen:
-                screen.shoot()
-                return base64.b64encode(screen.jpeg(65)).decode()
+            from desktop.skywave import SKY
+            return base64.b64encode(SKY.frame()).decode()
         if tool in APPS:
             answer: queue.Queue = queue.Queue()
             self.apps.put((job, answer))

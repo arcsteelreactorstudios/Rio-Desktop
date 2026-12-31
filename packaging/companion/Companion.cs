@@ -22,7 +22,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: System.Reflection.AssemblyTitle("RioFlow Companion")]
 [assembly: System.Reflection.AssemblyCompany("Arcsteel Reactor Studios")]
-[assembly: System.Reflection.AssemblyVersion("1.3.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.0.0")]
 
 class Companion : Form
 {
@@ -41,7 +41,7 @@ class Companion : Form
     readonly Button stop = Press("Stop");
     readonly Badge badge = new Badge();
     readonly HashSet<string> busy = new HashSet<string>();
-    readonly Timer quiet = new Timer { Interval = 2500 };
+    readonly Timer quiet = new Timer { Interval = 20000 };
     Process helper;
     bool sky;
     WebView2 web;
@@ -369,13 +369,18 @@ class Companion : Form
             if (state == "refused") { End("RioFlow refused. Only the owner's sign-in can do this, and RioFlow on the PC must be up to date."); return; }
             doing.Text = state == "on" ? "On. Choose this computer in a chat or automation." : state == "certificate" ? "Another PC answers at this address." : "The PC doesn't answer. Trying again…";
         }
+        if (said.TryGetValue("click", out v))
+        {
+            var at = (System.Collections.IList)v;
+            badge.MakeWay(new Point(Convert.ToInt32(at[0]), Convert.ToInt32(at[1])));
+        }
         if (said.TryGetValue("sky", out v)) sky = (bool)v;
         if (said.TryGetValue("busy", out v)) busy.Add((string)v);
         if (said.TryGetValue("idle", out v)) busy.Remove((string)v);
         if (sky || busy.Count > 0)
         {
             quiet.Stop();
-            badge.Say(sky ? "RioFlow sees and controls this computer" : "RioFlow is working on this computer");
+            badge.Say(sky ? "RioFlow controls this PC" : "RioFlow is working");
         }
         else if (badge.Visible) quiet.Start();
     }
@@ -416,11 +421,14 @@ class Companion : Form
         if (Uri.TryCreate(url, UriKind.Absolute, out uri) && (uri.Scheme == "https" || uri.Scheme == "http")) Process.Start(uri.AbsoluteUri);
     }
 
-    /// On top of everything while RioFlow uses this computer, also when the window is minimized.
+    /// On top of everything while RioFlow uses this computer, also when the window is minimized: small, in a lower corner,
+    /// away from the buttons of other windows. It can be dragged, and steps aside when RioFlow has to click under it.
     class Badge : Form
     {
         public readonly Button Stop = Press("Stop");
-        readonly Label text = new Label { AutoSize = true, Margin = new Padding(10, 12, 8, 0) };
+        readonly Label text = new Label { AutoSize = true, Margin = new Padding(8, 6, 4, 0), Cursor = Cursors.SizeAll };
+        Point grip;
+        bool placed;
         readonly FlowLayoutPanel row = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
 
         public Badge()
@@ -432,9 +440,34 @@ class Companion : Form
             StartPosition = FormStartPosition.Manual;
             BackColor = Color.FromArgb(196, 84, 32);
             ForeColor = Color.White;
-            Font = new Font("Segoe UI Semibold", 10);
+            Font = new Font("Segoe UI Semibold", 8.5f);
+            Stop.Margin = new Padding(2);
+            Stop.Padding = new Padding(4, 0, 4, 0);
             row.Controls.AddRange(new Control[] { text, Stop });
             Controls.Add(row);
+            foreach (Control c in new Control[] { this, row, text })
+            {
+                c.MouseDown += delegate(object s, MouseEventArgs e) { grip = new Point(Cursor.Position.X - Left, Cursor.Position.Y - Top); };
+                c.MouseMove += delegate(object s, MouseEventArgs e)
+                {
+                    if (e.Button != MouseButtons.Left) return;
+                    Location = new Point(Cursor.Position.X - grip.X, Cursor.Position.Y - grip.Y);
+                    placed = true;                                   // it stays where the user put it
+                };
+            }
+        }
+
+        void Corner(bool right)
+        {
+            Rectangle area = Screen.PrimaryScreen.WorkingArea;
+            Location = new Point(right ? area.Right - Width - 8 : area.Left + 8, area.Bottom - Height - 8);
+        }
+
+        public void MakeWay(Point click)
+        {
+            if (!Visible || !Rectangle.Inflate(Bounds, 12, 12).Contains(click)) return;
+            Rectangle area = Screen.PrimaryScreen.WorkingArea;
+            Corner(click.X < area.Left + area.Width / 2);
         }
 
         protected override bool ShowWithoutActivation { get { return true; } }
@@ -443,9 +476,9 @@ class Companion : Form
         {
             text.Text = what;
             ClientSize = row.PreferredSize;
-            Rectangle area = Screen.PrimaryScreen.WorkingArea;
-            Location = new Point(area.Left + (area.Width - Width) / 2, area.Top);
-            if (!Visible) Show();
+            if (Visible) return;
+            if (!placed || !Array.Exists(Screen.AllScreens, delegate(Screen s) { return s.WorkingArea.IntersectsWith(Bounds); })) Corner(false);
+            Show();
         }
     }
 
