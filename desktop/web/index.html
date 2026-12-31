@@ -65,6 +65,9 @@
   <symbol id="i-dots" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="12" cy="5.5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="18.5" r="1.7"/></g></symbol>
   <symbol id="i-keys" viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="11" rx="2" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-tasks" viewBox="0 0 24 24"><path d="M4.5 7l1.5 1.5L9 5.5M4.5 13l1.5 1.5L9 11.5M12 7h7.5M12 13h7.5M12 18.5h7.5" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.7" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M4.8 19.5c.8-3.6 3.6-5.3 7.2-5.3s6.4 1.7 7.2 5.3" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M4.5 7.5l7.5 5.5 7.5-5.5" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 7.5h9M18 7.5h2M4 16.5h2M11 16.5h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="15.5" cy="7.5" r="2.3" stroke="currentColor" stroke-width="1.7" fill="none"/><circle cx="8.5" cy="16.5" r="2.3" stroke="currentColor" stroke-width="1.7" fill="none"/></symbol>
 </svg>
 
 <div id="skybar" class="skybar hidden" role="alert">
@@ -90,16 +93,18 @@
       <button class="nav-item" id="newChat"><svg class="ic"><use href="#i-plus"/></svg>New chat<kbd class="key">Ctrl N</kbd></button>
       <label class="nav-item search"><svg class="ic"><use href="#i-search"/></svg><input id="search" placeholder="Search chats" autocomplete="off"><kbd class="key">Ctrl K</kbd></label>
       <button class="nav-item" id="openAgents"><svg class="ic"><use href="#i-tasks"/></svg>Agents<span id="agentCount" class="count"></span></button>
-      <button class="nav-item" id="openPlans"><svg class="ic"><use href="#i-graph"/></svg>Plans<span id="planCount" class="count"></span></button>
-      <button class="nav-item" id="openTasks"><svg class="ic"><use href="#i-clock"/></svg>Scheduled<span id="taskCount" class="count"></span></button>
       <button class="nav-item" id="openAutomations"><svg class="ic"><use href="#i-reload"/></svg>Automations<span id="autoCount" class="count"></span></button>
       <button class="nav-item" id="openKnowledge"><svg class="ic"><use href="#i-brain"/></svg>Knowledge<span id="knowCount" class="count"></span></button>
-      <button class="nav-item" id="openLibrary"><svg class="ic"><use href="#i-note"/></svg>Library</button>
-      <button class="nav-item" id="openStudy"><svg class="ic"><use href="#i-cards"/></svg>Study<span id="studyCount" class="count"></span></button>
-      <button class="nav-item" id="openWatch"><svg class="ic"><use href="#i-eye"/></svg>Surveillance<span id="watchCount" class="count"></span></button>
       <button class="nav-item" id="openCatalogue"><svg class="ic"><use href="#i-chip"/></svg>Models<span id="getCount" class="count"></span></button>
+      <button class="nav-item" id="openMore" aria-expanded="false" aria-controls="moreNav"><svg class="ic"><use href="#i-dots"/></svg>More<span id="moreDot" class="hidden" title="Something here needs you"></span><svg class="ic sm chev"><use href="#i-chev"/></svg></button>
+      <div id="moreNav" class="more-nav hidden">
+        <button class="nav-item" id="openPlans"><svg class="ic"><use href="#i-graph"/></svg>Plans<span id="planCount" class="count"></span></button>
+        <button class="nav-item" id="openTasks"><svg class="ic"><use href="#i-clock"/></svg>Scheduled<span id="taskCount" class="count"></span></button>
+        <button class="nav-item" id="openLibrary"><svg class="ic"><use href="#i-note"/></svg>Library</button>
+        <button class="nav-item" id="openStudy"><svg class="ic"><use href="#i-cards"/></svg>Study<span id="studyCount" class="count"></span></button>
+        <button class="nav-item" id="openWatch"><svg class="ic"><use href="#i-eye"/></svg>Surveillance<span id="watchCount" class="count"></span></button>
+      </div>
     </nav>
-    <div class="side-label">Chats</div>
     <div id="chatList" class="chat-list"></div>
     <div class="side-foot">
       <button class="nav-item" id="openSettings"><span id="avatar" class="avatar">?</span><span id="userName" class="grow">You</span><svg class="ic"><use href="#i-gear"/></svg></button>
@@ -121,7 +126,6 @@
         <div id="agents" class="agents hidden" aria-label="Agents"></div>
         <div id="home" class="home">
           <div class="hero">
-            <svg class="hero-logo"><use href="#rio-logo"/></svg>
             <h1 id="greeting">What's up next?</h1>
           </div>
           <div id="runtimeNote" class="runtime-note hidden"></div>

@@ -37,10 +37,10 @@ def _new_id() -> str:
 
 def endpoint(provider: dict) -> tuple[str, str]:
     """(base_url, api_key) for a provider; RioFlow's base is wherever its server is running."""
-    if provider["id"] in config.IN_RIO:
+    if provider["id"] == config.DOWNLOADS_ID:
         if not RUNTIME.ready():
             st = RUNTIME.status
-            raise RuntimeError(f"{'Rio 9B' if RUNTIME.model == 'rio' else RUNTIME.model} is still getting ready ({st['state']}: {st['message']}). "
+            raise RuntimeError(f"{RUNTIME.model} is still getting ready ({st['state']}: {st['message']}). "
                                "You can pick another model meanwhile.")
         return RUNTIME.url, ""
     return provider["base_url"], config.api_key(provider["id"])
@@ -96,10 +96,7 @@ def context_window(provider: dict, model: str) -> int:
     """How many tokens this model can hold, or 0 when its server doesn't say."""
     if provider["id"] == config.DOWNLOADS_ID:
         return catalogue.context(model)["size"]
-    s = config.load()
-    if provider["id"] == config.RIO_PROVIDER_ID and not s["rio_server_url"]:
-        return s["rio_context"] or config.RIO_CONTEXT
-    slot = (provider["id"], provider["base_url"] if "base_url" in provider else s["rio_server_url"], model)
+    slot = (provider["id"], provider["base_url"], model)
     at, size = _windows.get(slot, (0.0, 0))
     if time.time() - at > (600 if size else 60):
         try:
@@ -110,39 +107,26 @@ def context_window(provider: dict, model: str) -> int:
     return size
 
 
-def _runs_here(provider: dict) -> bool:
-    return provider["id"] == config.DOWNLOADS_ID or provider["id"] == config.RIO_PROVIDER_ID and not config.load()["rio_server_url"]
-
-
-def _server_url(provider: dict) -> str:
-    return provider["base_url"] if "base_url" in provider else config.load()["rio_server_url"]
-
-
 def context_limits(provider: dict, model: str = "") -> dict:
     """{"size", "max"} of a model whose context size RioFlow can change; max is 0 when it can't."""
     if provider["id"] == config.DOWNLOADS_ID:
         return catalogue.context(model)
-    if _runs_here(provider):
-        return {"size": config.load()["rio_context"] or config.RIO_CONTEXT, "max": config.RIO_CONTEXT}
-    return local_server.info(_server_url(provider)) or {"size": 0, "max": 0}
+    return local_server.info(provider["base_url"]) or {"size": 0, "max": 0}
 
 
 def set_context(provider: dict, size: int, model: str = "") -> dict:
-    """Restart a llama-server on this PC with another context size (RioFlow's own engine uses the rio_context setting)."""
+    """Restart a llama-server on this PC with another context size."""
     if provider["id"] == config.DOWNLOADS_ID:
         if RUNTIME.model == model:
             RUNTIME.unload()                                  # the next message loads it with the new size
         catalogue.set_context(model, size)
         return catalogue.context(model)
-    if _runs_here(provider):
-        raise ValueError("RioFlow's own context size is changed with the rio_context setting")
     try:
-        return local_server.resize(_server_url(provider), size)
+        return local_server.resize(provider["base_url"], size)
     finally:
         _windows.clear()                                      # the meter asks the server again
 
 
-RIO_MAX_TOKENS = {"low": 3000, "medium": 6000, "high": 8000, "extra": 12000, "max": 16000}
 ANTHROPIC_EFFORT = {"low": "low", "medium": "medium", "high": "high", "extra": "xhigh", "max": "max"}
 OPENAI_EFFORT = {"low": "low", "medium": "medium", "high": "high", "extra": "high", "max": "high"}
 # llama.cpp models whose chat template takes a thinking level (Swift Qwen4: off, low, high or xhigh)
@@ -177,11 +161,11 @@ UNSEEN = "\n\n[The user attached a picture here, but you can't see it. Tell them
 
 def sees(provider: dict) -> bool:
     """Whether a picture can be sent: False only when the model is known not to take them."""
-    if _runs_here(provider):                                   # RioFlow's own model is loaded without a vision part
+    if provider["id"] == config.DOWNLOADS_ID:                  # a downloaded model is loaded without a vision part
         return False
     if provider["kind"] == "anthropic":
         return True
-    return (_llama_props(_server_url(provider)).get("modalities") or {}).get("vision", True)
+    return (_llama_props(provider["base_url"]).get("modalities") or {}).get("vision", True)
 
 
 def _pictures(m: dict) -> list[tuple[str, str]]:
@@ -204,7 +188,7 @@ def stream_turn(provider: dict, model: str, system: str, messages: list[dict], t
                 cancel: threading.Event, effort: str = "medium"):
     if provider["kind"] == "anthropic":
         return (yield from _anthropic_turn(provider, model, system, messages, tools, cancel, effort))
-    if provider["id"] not in config.IN_RIO:
+    if provider["id"] != config.DOWNLOADS_ID:
         if local_server.keeps_up(provider):
             return (yield from _launched_turn(provider, model, system, messages, tools, cancel, effort))
         try:
@@ -214,34 +198,19 @@ def stream_turn(provider: dict, model: str, system: str, messages: list[dict], t
     with RUNTIME.turn(cancel) as mine:
         if not mine:
             raise Cancelled()
-        want = "rio" if provider["id"] == config.RIO_PROVIDER_ID else model
-        if not RUNTIME.holds(want):
+        if not RUNTIME.holds(model):
             _props.clear()                                    # the next model can get the same address
-            if want != "rio":
-                yield {"server": f"Loading {want}. A big model can take a few minutes…", "again": False}
-        need = _room_needed(system, messages, tools) + RIO_MAX_TOKENS[effort] if want == "rio" else 0
-        while True:
-            if RUNTIME.too_small(need):
-                yield {"server": "This chat got longer. RioFlow is making more room for it…", "again": False}
-            RUNTIME.ensure(cancel, want, need)
-            if degrees := RUNTIME.heat():
-                yield {"server": f"The graphics card is hot ({degrees} °C). Going on when it has cooled down…", "again": False}
-                RUNTIME.cool(cancel)
-            if cancel.is_set():
-                raise Cancelled()
-            try:
-                return (yield from _openai_turn(provider, model, system, messages, tools, cancel, effort))
-            except TooLong:                                   # more tokens than guessed
-                need = RUNTIME.room * 2
-                if want != "rio" or not RUNTIME.too_small(need):
-                    raise
-            except requests.RequestException as exc:
-                raise RuntimeError(f"{'Rio 9B' if want == 'rio' else want} stopped in the middle of this reply. Press Try again.") from exc
-
-
-def _room_needed(system: str, messages: list[dict], tools: list[dict]) -> int:
-    """About how many tokens a request is, rather too many than too few."""
-    return int(len(json.dumps([_openai_messages(system, messages), tools], ensure_ascii=False)) / 3.2) + 2000 * sum(len(m.get("images") or []) for m in messages)
+            yield {"server": f"Loading {model}. A big model can take a few minutes…", "again": False}
+        RUNTIME.ensure(cancel, model)
+        if degrees := RUNTIME.heat():
+            yield {"server": f"The graphics card is hot ({degrees} °C). Going on when it has cooled down…", "again": False}
+            RUNTIME.cool(cancel)
+        if cancel.is_set():
+            raise Cancelled()
+        try:
+            return (yield from _openai_turn(provider, model, system, messages, tools, cancel, effort))
+        except requests.RequestException as exc:
+            raise RuntimeError(f"{model} stopped in the middle of this reply. Press Try again.") from exc
 
 
 class TooLong(RuntimeError):
@@ -393,10 +362,7 @@ def _openai_turn(provider, model, system, messages, tools, cancel, effort="mediu
             "stream_options": {"include_usage": True}}
     if tools:
         body["tools"] = tools
-    if provider["id"] == config.RIO_PROVIDER_ID:          # Rio 9B: trained without thinking, sampled like training
-        body.update(temperature=0.3, top_p=0.8, top_k=20, max_tokens=RIO_MAX_TOKENS[effort],
-                    chat_template_kwargs={"enable_thinking": False})
-    elif REASONING_MODEL.match(model.split("/")[-1]):
+    if REASONING_MODEL.match(model.split("/")[-1]):
         body["reasoning_effort"] = OPENAI_EFFORT[effort]
     elif _takes_effort(base):
         level = TEMPLATE_EFFORT[effort]                   # the two must agree, or the template refuses

@@ -106,7 +106,7 @@ url = f"http://127.0.0.1:{share.PORT}/v1"
 # ------------------------------------------------------------------ off, and on
 r = c.get("/api/share").json()
 ok("off at first, and nothing listens", not r["on"] and not r["running"] and not config.load()["share_models"])
-ok("only models of this PC, and never itself", [m["id"] for m in r["models"] if m["id"] != "Rio 9B"] == ["Nova", "other"], r["models"])
+ok("only models of this PC, and never itself", [m["id"] for m in r["models"] if m["id"] != "Small-4B"] == ["Nova", "other"], r["models"])
 r = c.post("/api/share", json={"on": True}).json()
 ok("on, with the model the user talks to", r["on"] and r["running"] and [m["id"] for m in r["models"] if m["on"]] == ["Nova"], r)
 key = r["key"]

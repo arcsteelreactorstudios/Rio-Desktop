@@ -2,7 +2,7 @@
 /* The people who use this RioFlow: the admin's list of accounts, and what everyone else can set for themself. */
 
 const isMember = () => S.state?.me?.admin === false;
-const smallHead = t => el("h3", { style: "margin:20px 0 8px;font-size:14px" }, t);
+const smallHead = t => el("h3", {}, t);
 const note = t => el("p", { class: "muted", style: "margin:0 0 10px;font-size:13px" }, t);
 const newPassword = () => el("input", { type: "password", autocomplete: "new-password", maxlength: 200, placeholder: "at least 8 characters" });
 

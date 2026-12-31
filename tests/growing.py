@@ -1,4 +1,4 @@
-"""RioFlow's own engine: context that grows with the chat, and what keeps it from getting in the PC's way. Made-up engine, card and heat."""
+"""RioFlow's own engine: what keeps a downloaded model from getting in the PC's way. Made-up engine, card and heat."""
 import json
 import os
 import sys
@@ -9,8 +9,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 if sys.argv[1] == "-m":                        # started with llama-server's own arguments: the made-up engine
     val = lambda n: sys.argv[sys.argv.index(n) + 1]
     room = int(val("-c"))
-    if room == 65536 and "--spec-type" in sys.argv and os.path.exists(os.path.join(os.environ["RIO_HOME"], "no-draft")):
-        sys.exit("no draft head")
 
     class Engine(BaseHTTPRequestHandler):
         def log_message(self, *a): pass
@@ -19,7 +17,7 @@ if sys.argv[1] == "-m":                        # started with llama-server's own
         def do_GET(self): self.send(json.dumps({"status": "ok", "data": [], "modalities": {}}))
         def do_POST(self):
             body = self.rfile.read(int(self.headers["Content-Length"])).decode()
-            tokens = len(body) // 3 + 60000 * body.count("DENSE")          # "DENSE" is far more tokens than its length says
+            tokens = len(body) // 3
             if tokens > room:
                 return self.send(json.dumps({"error": {"message": f"request ({tokens} tokens) exceeds the available context size ({room} tokens), try increasing it"}}), 400)
             time.sleep(1 if "SLOW" in body else 0)
@@ -31,7 +29,7 @@ sys.path.insert(0, ".")
 import subprocess
 from pathlib import Path
 
-from desktop import config, local_server, providers, runtime, safety
+from desktop import catalogue, config, local_server, providers, runtime, safety
 from desktop.runtime import RUNTIME
 
 bad = 0
@@ -49,7 +47,7 @@ with __import__("socket").socket() as free:                    # a port of its o
     free.bind(("127.0.0.1", 0))
     sys.modules["desktop.runtime"]._free_port = lambda *a, port=free.getsockname()[1]: port
 RUNTIME._ensure_llama = lambda: Path(sys.executable)
-RUNTIME._rio_file = lambda: Path(H, "rio.gguf")
+catalogue.path = lambda mid: Path(H, "rio.gguf")
 RUNTIME._pick_device = lambda exe: tuple(card)
 RUNTIME._free_ram_mib = lambda: 60000
 started, real = [], subprocess.Popen
@@ -74,7 +72,7 @@ safety.temperature = lambda: heat[0]
 
 def say(text, cancel=None):
     notes = []
-    turn = providers.stream_turn(config.get_provider("rio"), "rio", "Be kind.", [{"role": "user", "content": text}], [], cancel or threading.Event(), "low")
+    turn = providers.stream_turn(config.get_provider("downloads"), "Small-4B", "Be kind.", [{"role": "user", "content": text}], [], cancel or threading.Event(), "low")
     try:
         while True:
             e = next(turn)
@@ -86,36 +84,23 @@ def say(text, cancel=None):
 room = lambda: int(started[-1][1][started[-1][1].index("-c") + 1])
 has = lambda said, n: f"room {n}" in str(said)
 
+catalogue.set_context("Small-4B", 32768)
 said, notes = say("hello")
-ok("starts small", has(said, 32768) and room() == 32768, (said, room()))
+ok("loads with its size", has(said, 32768) and room() == 32768, (said, room()))
 ok("the PC keeps the upper hand", started[0][2]["creationflags"] & subprocess.BELOW_NORMAL_PRIORITY_CLASS)
 n = len(started)
 say("again")
 ok("and stays loaded", len(started) == n)
-said, notes = say("word " * 26000)
-ok("a longer chat gets more room", has(said, 65536) and any("more room" in x for x in notes), (said, notes))
-n = len(started)
-said, _ = say("short")
-ok("never smaller again while loaded", len(started) == n and has(said, 65536), said)
-said, notes = say("DENSE DENSE")
-ok("more tokens than guessed: it grows and answers all the same", has(said, 131072) and len(started) == n + 1, (said, notes))
-said, _ = say("word " * 110000)
-ok("up to the full 256K", has(said, 262144), said)
 try:
-    say("DENSE " * 6)
-    ok("too long for that is an error, not a loop", False)
+    say("word " * 60000)
+    ok("too long is an error, not a loop", False)
 except RuntimeError as exc:
-    ok("too long for that is an error, not a loop", "context size" in str(exc) and room() == 262144, exc)
-ok("the chat's own limit stays the full one", providers.context_window(config.get_provider("rio"), "rio") == 262144)
-config.update(rio_context=50000)
+    ok("too long is an error, not a loop", "context size" in str(exc), exc)
+catalogue.set_context("Small-4B", 131072)
 RUNTIME.stop(); RUNTIME._set("idle")
-said, _ = say("word " * 26000)
-ok("a limit the user chose is kept", has(said, 50000), said)
-config.update(rio_context=0)
-Path(H, "no-draft").write_text("")
-RUNTIME.stop(); RUNTIME._set("idle")
-said, _ = say("word " * 26000)
-ok("a start that fails is tried without the draft head", has(said, 65536) and "--spec-type" not in started[-1][1], said)
+said, _ = say("word " * 60000)
+ok("with the bigger size the user chose it fits", has(said, 131072), said)
+catalogue.set_context("Small-4B", 32768)
 
 # ---- with a (made-up) graphics card
 card[:] = ["CUDA0", 8000]
@@ -123,7 +108,7 @@ RUNTIME.stop(); RUNTIME._set("idle")
 say("hello")
 ok("layers are fitted to the card", "--fit" in started[-1][1] and RUNTIME.on_gpu)
 at = time.monotonic()
-say("word " * 26000)
+RUNTIME.stop(); RUNTIME._set("idle"); say("hello")
 ok("the card gets a rest between two loads", started[-1][0] - at >= 1.4, started[-1][0] - at)
 heat[0] = 90
 threading.Timer(1, lambda: heat.__setitem__(0, 70)).start()
@@ -149,7 +134,7 @@ ok("never in the middle of a reply", RUNTIME.ready()); t.join()
 time.sleep(.05); RUNTIME.make_way()
 ok("then the card is free for the game", RUNTIME.proc is None and RUNTIME.status["state"] == "idle")
 said, _ = say("hello")
-ok("and the next message loads RioFlow again, small", has(said, 32768), said)
+ok("and the next message loads it again", has(said, 32768), said)
 RUNTIME.proc.kill()
 end = time.time() + 20
 card[:] = [None, 0]                             # the real one picks the processor once gpu_failed is set
@@ -162,8 +147,6 @@ try:
     ok("never beside another model server", False)
 except RuntimeError as exc:
     ok("never beside another model server", "Swift is running" in str(exc) and len(started) == n, exc)
-RUNTIME.start(); time.sleep(.3)
-ok("not when RioFlow starts either", len(started) == n)
 other[0] = ""; RUNTIME._free_ram_mib = lambda: 700
 try:
     say("hello")

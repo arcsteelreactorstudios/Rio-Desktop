@@ -619,7 +619,7 @@ def _run():
 def switch(on: bool) -> dict:
     data = load()
     if on and not data["cameras"]:
-        raise ValueError("Add a camera first: Surveillance in the sidebar.")
+        raise ValueError("Add a camera first: More > Surveillance in the sidebar.")
     if on and not providers.sees(_pick(data)[0]):
         raise ValueError("The model for surveillance can't see pictures. Choose another one in Surveillance.")
     for scene in _scenes.values():             # it learns the room anew
@@ -660,7 +660,7 @@ def look(cid: str, fresh: float = 3) -> bytes:
 def find_camera(name: str = "") -> dict:
     cams = load()["cameras"]
     if not cams:
-        raise ValueError("There is no camera yet. The user adds one under Surveillance in the sidebar.")
+        raise ValueError("There is no camera yet. The user adds one under More > Surveillance in the sidebar.")
     hit = next((c for c in cams if c["name"].lower() == str(name).strip().lower()), None) if name else cams[0]
     if not hit:
         raise ValueError("There is no such camera. There are: " + ", ".join(c["name"] for c in cams))

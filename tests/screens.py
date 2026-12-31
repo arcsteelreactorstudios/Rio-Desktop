@@ -60,7 +60,7 @@ mail.connect = fake_connect
 
 W = H + "/work"
 os.makedirs(W, exist_ok=True)
-ch = chats.new_chat(W, "rio", "rio", None, "code")
+ch = chats.new_chat(W, "downloads", "Small-4B", None, "code")
 cid = ch["id"]
 with open(W + "/a.txt", "w") as f:
     f.write("old")
@@ -119,7 +119,7 @@ with sync_playwright() as p:
         return g.inner_text("#modalCard")
 
     def shot(n):
-        g.screenshot(path=f"{O}/{KIND}_{n}.png")
+        g.evaluate("document.querySelector('#toast').classList.add('hidden')"); g.screenshot(path=f"{O}/{KIND}_{n}.png")
 
     def wait(s, t=6000):
         try:
@@ -222,7 +222,7 @@ with sync_playwright() as p:
     ok("skill deleted", not skills.own() and "None yet" in text())
     g.evaluate("closeModal();closePane();showSide(true)")
     g.wait_for_timeout(300)
-    g.click("#openTasks")
+    g.click("#openMore"); g.click("#openTasks")
     ok("empty tasks explained", wait("Nothing planned yet"))
     g.locator(".m-foot .primary").click()
     f = g.locator("#modalCard")

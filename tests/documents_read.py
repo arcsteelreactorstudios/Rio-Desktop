@@ -93,7 +93,7 @@ out = providers._openai_messages("s", msgs, pictures=True)
 ok("OpenAI form: pictures follow the last result", [m["role"] for m in out] == ["system", "user", "assistant", "tool", "tool", "user", "assistant"]
    and out[5]["content"][1]["type"] == "image_url", [m["role"] for m in out])
 ok("without eyes: only text", all(isinstance(m["content"], str) for m in providers._openai_messages("s", msgs)))
-rio = tools.ToolContext(chats.new_chat(str(W), "rio", "rio", None, "code")["id"], str(W), lambda e: None)
+rio = tools.ToolContext(chats.new_chat(str(W), "downloads", "Small-4B", None, "code")["id"], str(W), lambda e: None)
 ok("RioFlow's own model says it can't see", "can't see" in tools.run(rio, "Read", {"file_path": "p.png"})[0])
 
 # memory and chats
@@ -101,7 +101,7 @@ for f in ("The user keeps three goats", "The user likes tea", "The user is train
     memory.add(f)
 ok("the rarer word decides", memory.search("what does the user do with a goat")[0] == "The user keeps three goats", memory.search("what does the user do with a goat"))
 ok("other forms of a word", memory.search("train")[0].endswith("marathon"), memory.search("train"))
-old = chats.new_chat(str(W), "rio", "rio", None, "chat")
+old = chats.new_chat(str(W), "downloads", "Small-4B", None, "chat")
 old["title"] = "Fence"
 old["messages"] = [{"role": "user", "content": "The goats need a fence made of larch wood"}]
 chats.save_chat(old)

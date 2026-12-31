@@ -7,7 +7,7 @@ from desktop import chats, config
 # Always in the prompt, so it never holds anything that changes: a local model reads a whole chat again when this text does.
 OVERVIEW = """
 
-About RioFlow, the app you run in: it runs on the user's own Windows PC and works with any AI model, on this PC or online. The user sees a sidebar with New chat, Agents, Plans, Scheduled, Automations, Knowledge, Models, their chats and Settings, and a side panel with Details, Browser and Sky Wave. It can also be used from an Android phone and other computers, talk out loud, do deep research, rewind a chat, connect other programs and email, and share its models with other programs through an API. When the user asks what RioFlow or you can do in it, how something works or where a setting is, call about_rioflow first and answer from it. Never guess a button or setting, and say so when RioFlow doesn't have something."""
+About RioFlow, the app you run in: it runs on the user's own Windows PC and works with any AI model, on this PC or online. The user sees a sidebar with New chat, Agents, Automations, Knowledge, Models, More (Plans, Scheduled, Library, Study, Surveillance), their chats and Settings, and a side panel (opened with the button at the top right) with Details, Browser and Sky Wave. It can also be used from an Android phone and other computers, talk out loud, do deep research, rewind a chat, connect other programs and email, and share its models with other programs through an API. When the user asks what RioFlow or you can do in it, how something works or where a setting is, call about_rioflow first and answer from it. Never guess a button or setting, and say so when RioFlow doesn't have something."""
 MEMBER_OVERVIEW = """
 
 About RioFlow, the app you run in: it runs on the PC of the person who set it up, the admin. When the user asks what they can do here or where something is, call about_rioflow first and answer from it. Never guess a button or setting."""
@@ -19,15 +19,15 @@ TOPICS = {
 - A temporary chat (+ menu beside the message box) uses no memory, is not learned from, and is gone when RioFlow starts the next time.
 - Settings > Your data: bring in chats from ChatGPT or Claude (their export file), make a backup, bring one back (it only adds what is missing), and how much RioFlow was used."""),
     "library": ("saved prompts, own assistants, notes", """
-- Library in the sidebar keeps prompts, assistants and notes. Type / in the message box to use a prompt; words in {{double brackets}} are asked for.
+- Library, under More in the sidebar, keeps prompts, assistants and notes. Type / in the message box to use a prompt; words in {{double brackets}} are asked for.
 - An assistant is a name with instructions and, if you like, its own model. Start a chat with it from the Library.
 - Notes are yours to write. The assistant can read them in every chat, and writes one when you ask."""),
     "compare": ("one question to several models side by side", """
 - + menu beside the message box > Compare models: 2 to 4 answers next to each other. Only one model of this PC can take part, because two don't fit on the graphics card; the others are online, or the same one at another effort. Pick an answer to go on with it as a chat."""),
     "study": ("flashcards, quizzes, mind maps, study guides, spoken conversations", """
-- Study in the sidebar makes them from Knowledge or from a text you paste. Flashcards come back after 1, 3, 7, 16 and 35 days as long as you know them. The conversation is spoken by two voices of voice mode."""),
+- Study, under More in the sidebar, makes them from Knowledge or from a text you paste. Flashcards come back after 1, 3, 7, 16 and 35 days as long as you know them. The conversation is spoken by two voices of voice mode."""),
     "surveillance": ("cameras that watch the home and alert the user", """
-- Surveillance in the sidebar: add cameras of this PC, or network cameras with an http picture address, and pictures of the people who live there. Switch it on, and say when you go out, there or in any chat ("I'm out for two hours").
+- Surveillance, under More in the sidebar: add cameras of this PC, or network cameras with an http picture address, and pictures of the people who live there. Switch it on, and say when you go out, there or in any chat ("I'm out for two hours").
 - Only when something moves is the model asked what it is; it needs one that can see pictures. Strangers, and people it can't recognise while you are out, are reported at once on the PC, the phone and connected messengers, with a picture there. You can also write what else you want to hear about, such as a parcel.
 - "Talk about your home" opens a chat that knows what the cameras saw: ask for a recap, or show it something.
 - Pictures stay on this PC and are deleted after a few days; with an online model they are sent to it. The PC has to stay awake. It can mistake people: it is a help, not an alarm system. In many countries cameras may not film the street or neighbours, and visitors have to know."""),
@@ -62,7 +62,7 @@ TOPICS = {
 - Agents in the sidebar shows every chat and helper: what needs you, what is working, what stopped early. You can open, stop or answer them there.
 - Settings > Models & keys sets the model for helpers, and a model to ask for advice."""),
     "plans": ("big jobs worked off task by task, that survive a crash", """
-- Plans in the sidebar takes a plan document for a big job. A coordinator turns it into tasks that depend on each other, and a new worker with an empty memory does each one. Workers write what they did, found and checked to the plan's file and read each other's results there, so a long job doesn't lose the thread.
+- Plans, under More in the sidebar, takes a plan document for a big job. A coordinator turns it into tasks that depend on each other, and a new worker with an empty memory does each one. Workers write what they did, found and checked to the plan's file and read each other's results there, so a long job doesn't lose the thread.
 - New plan: paste the plan or choose a file, the working folder, and two models: the coordinator (plans, decides about problems, reports) and the workers (can be a cheaper one). Two different models that both run on this PC don't fit on the graphics card together; one of them has to be online, or use the same for both.
 - You look at the tasks and can change them before you press Start. Pause, Continue and Delete are on the plan's page.
 - With a model on this PC one task runs at a time; with an online model up to three that don't touch the same files.
@@ -71,7 +71,7 @@ TOPICS = {
 - From a chat: the start_plan tool. From a command line, in the folder of the project: "%LOCALAPPDATA%\\Programs\\Rio\\Rio.exe" run --plan plan.md  (also --folder, --coordinator, --worker, --review, --wait).
 - The workers follow the permissions in Settings: with Ask first, they wait for your approvals."""),
     "scheduled": ("doing something later or regularly", """
-- Scheduled in the sidebar lists jobs that start by themselves: once, at set times, when a program opens, or when new files are in a folder. Ask in a chat ("every morning at 8…") or add one there. You approve each one. RioFlow has to be running; its window may be closed.
+- Scheduled, under More in the sidebar, lists jobs that start by themselves: once, at set times, when a program opens, or when new files are in a folder. Ask in a chat ("every morning at 8…") or add one there. You approve each one. RioFlow has to be running; its window may be closed.
 - The assistant can also wake itself up in a chat to look at something later, and gets a message when a background command ends."""),
     "automations": ("jobs you teach once, with words or a video", """
 - Automations in the sidebar > Teach a new one: explain the job, or show it in a screen recording of up to 2 hours. A video needs a model that can see pictures and a one-time download of Whisper, which writes down what is said.

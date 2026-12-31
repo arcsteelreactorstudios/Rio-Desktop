@@ -244,7 +244,7 @@ def go_on(oid: str, more: bool = False):
 
 
 def after_restart():
-    if FILE.exists() and not config.ATTACH:
+    if FILE.exists():
         with _db() as db:
             db.execute("DELETE FROM sources WHERE state='arriving'")
             db.execute("UPDATE sources SET state='stopped', problem='RioFlow was closed while it read this.' WHERE state IN ('waiting','reading','writing')")

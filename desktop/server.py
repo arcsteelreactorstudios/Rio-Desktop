@@ -98,7 +98,7 @@ def _member_state(who: str, s: dict) -> dict:
     mine, own = people.prefs(who), people.get(who)
     return {"version": config.VERSION, "name": identity.get("ai_name"), "default_model": people.default_model(who),
             "settings": {"user_name": own["name"], "introduction": "done", "default_cwd": "", "instructions": "",
-                         "permission_mode": "ask", "rio_server_url": "", "remote_control": False, "kalibridge_offer": False, "helper_model": {},
+                         "permission_mode": "ask", "remote_control": False, "kalibridge_offer": False, "helper_model": {},
                          "models": {k: {"name": v["name"]} for k, v in s["models"].items() if v.get("name")},
                          **mine, "voice": mine["voice"] or s["voice"]},
             "providers": [{**{k: p[k] for k in ("id", "label", "kind", "models")}, "local": bool(p.get("local")), "has_key": True, "server": local_server.status(p)}

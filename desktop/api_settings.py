@@ -5,10 +5,8 @@ import asyncio
 import threading
 import time
 import webbrowser
-from pathlib import Path
 
-from fastapi import APIRouter, Body, HTTPException, Request, Response
-from pydantic import BaseModel
+from fastapi import APIRouter, Body, Request, Response
 
 from desktop import catalogue, chats, config, devices, engine, identity, local_server, mail, meeting, memory, notices, own_tools, people, phone, pictures, providers, quick, share, skills, smart_home, startup, tasks, updates, voice
 from desktop.kalibridge import KALI
@@ -22,21 +20,6 @@ routes = APIRouter()
 # =========================================================================== RioFlow's own model and the phone
 @routes.get("/api/runtime")
 def runtime_status():
-    return RUNTIME.status
-
-
-class ModelFile(BaseModel):
-    path: str
-
-
-@routes.post("/api/runtime/model")
-def runtime_model(body: ModelFile):
-    """Use a RioFlow GGUF the user already has instead of downloading it."""
-    p = Path(body.path)
-    if p.suffix.lower() != ".gguf" or not p.is_file():
-        raise HTTPException(400, "pick a .gguf model file")
-    config.update(rio_model_path=str(p))
-    RUNTIME.restart()
     return RUNTIME.status
 
 
@@ -230,8 +213,8 @@ def patch_settings(request: Request, changes: dict = Body(...)):
             raise ValueError("That isn't one of the choices")
         people.set_prefs(who, changes)
         return people.prefs(who)
-    allowed = {"permission_mode", "always_allow", "default_cwd", "use_claude_desktop_mcp", "rio_server_url",
-               "rio_context", "user_name", "instructions", "effort", "rio_device",
+    allowed = {"permission_mode", "always_allow", "default_cwd", "use_claude_desktop_mcp",
+               "user_name", "instructions", "effort", "rio_device",
                "injection_guard", "kalibridge_offer", "remote_control", "start_with_windows", "start_model",
                "start_kalibridge", "auto_update", "learn", "helper_model", "expert_model", "watch_pc", "voice", "quick_ask"}
     bad = set(changes) - allowed
@@ -253,7 +236,7 @@ def patch_settings(request: Request, changes: dict = Body(...)):
         if not isinstance(pick, dict) or set(pick) != {"provider", "model"} or not all(isinstance(v, str) and v for v in pick.values()):
             raise ValueError(f"{which} must name a provider and a model")
         p = config.get_provider(pick["provider"])
-        if p["id"] in config.IN_RIO or local_server.is_local(p["base_url"]):
+        if p["id"] == config.DOWNLOADS_ID or local_server.is_local(p["base_url"]):
             raise ValueError("Only the chat's own model or an online one can be used here. Two models on this PC at once don't fit.")
     if "quick_ask" in changes:
         quick.switch(changes["quick_ask"])
@@ -272,7 +255,7 @@ def patch_settings(request: Request, changes: dict = Body(...)):
     after = config.update(**changes)
     if before["use_claude_desktop_mcp"] != after["use_claude_desktop_mcp"]:
         HUB.start_all()
-    if any(before[k] != after[k] for k in ("rio_server_url", "rio_context", "rio_device")) \
+    if before["rio_device"] != after["rio_device"] \
             and RUNTIME.status["state"] != "idle":            # not loaded: the next start uses the new settings
         runtime_retry()
     return after
@@ -316,7 +299,7 @@ def add_provider(body: dict = Body(...)):
 
 @routes.patch("/api/providers/{pid}")
 def edit_provider(pid: str, request: Request, body: dict = Body(...)):
-    if pid in config.IN_RIO:
+    if pid == config.DOWNLOADS_ID:
         raise ValueError("This one is built in")
     if "launch" in body:
         if request.state.phone:                                # it runs on the PC: the phone may only press the button
@@ -329,7 +312,7 @@ def edit_provider(pid: str, request: Request, body: dict = Body(...)):
 
 @routes.delete("/api/providers/{pid}")
 def delete_provider(pid: str):
-    if pid in config.IN_RIO:
+    if pid == config.DOWNLOADS_ID:
         raise ValueError("This one is built in and always available")
     config.remove_provider(pid)
     return {"ok": True}
@@ -353,7 +336,7 @@ def edit_model(body: dict = Body(...)):
 def refresh_models(pid: str):
     p = config.get_provider(pid)
     models = providers.list_models(p)[:200]
-    if pid != config.RIO_PROVIDER_ID:
+    if pid != config.DOWNLOADS_ID:
         config.edit_provider(pid, models=models)
     return {"models": models}
 

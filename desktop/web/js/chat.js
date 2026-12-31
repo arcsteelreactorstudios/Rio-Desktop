@@ -39,7 +39,6 @@ async function openChat(id, follow = false, last = S.chat?.id === id ? S.shown :
   renderPlan(chat.todos);
   S.running = chat.run.active; S.queued = chat.queued || [];
   if (chat.run.active) subscribe(0); else if (chat.unanswered) retryBox("RioFlow didn't get to finish this reply.");
-  else if (chat.elsewhere) tr.append(el("div", { class: "runtime-note", style: "margin:10px auto" }, "RioFlow is working on this chat on the PC. New steps show up here as they finish."));
   S.saved = null; if (!follow) renderContext(null);
   renderNext();
   refreshContext();

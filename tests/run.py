@@ -4,6 +4,7 @@ Each test gets its own empty RioFlow home in a temporary folder and made-up data
 settings, your model server or the graphics card. They run next to each other and take about a minute.
 """
 import concurrent.futures as cf
+import json
 import os
 import subprocess
 import sys
@@ -32,9 +33,9 @@ def run(name: str) -> tuple[str, bool, float, str]:
     home, out = TOP / name.replace(" ", "-"), TOP / (name.replace(" ", "-") + "-out")
     home.mkdir()
     out.mkdir()
-    if name.split()[0] != "first_model":       # someone who has Rio 9B from an older version; no test loads it
-        (home / "models").mkdir()
-        (home / "models" / "rio-9b-q4_k_m.gguf").touch()
+    if name.split()[0] not in ("first_model", "catalogue"):       # someone who has a model; no test loads it
+        (home / "catalogue.json").write_text(json.dumps([{"id": "Small-4B", "repo": "made/up", "sha": "1", "file": "Small-4B.gguf", "quant": "Q4", "size": 1,
+                                                          "parts": [{"name": "Small-4B.gguf", "size": 1, "sha256": ""}], "context": 262144, "most": 262144, "state": "ready"}]))
     args = [a.format(h=home.as_posix(), o=out.as_posix()) for a in TESTS[name]]
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONPATH": str(HERE.parent)}
     env.pop("RIO_HOME", None)

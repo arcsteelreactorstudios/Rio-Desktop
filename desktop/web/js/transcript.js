@@ -21,7 +21,7 @@ function copyButton(text) {
 }
 function aiBlock() {
   const body = el("div", { class: "body" });
-  $("#transcript").append(el("div", { class: "msg-ai" }, icon("rio-logo", "who"), body, copyButton(() => $$(".md", body).map(m => m.innerText).join("\n\n")),
+  $("#transcript").append(el("div", { class: "msg-ai" }, body, copyButton(() => $$(".md", body).map(m => m.innerText).join("\n\n")),
     el("button", { class: "icon-btn copy-msg more-msg", title: "Answer again, read aloud…", onclick: e => replyMenu(e.currentTarget, body) }, icon("i-dots", "ic sm"))));
   return body;
 }

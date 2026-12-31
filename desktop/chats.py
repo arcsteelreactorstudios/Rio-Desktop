@@ -30,7 +30,7 @@ def new_chat(cwd: str | None = None, provider: str | None = None, model: str | N
     if not provider:
         provider, model = config.default_model().values()
     chat = {"id": uuid.uuid4().hex[:12], "title": "New chat", "created": now, "updated": now,
-            "provider": provider, "model": model or ("rio" if provider == config.RIO_PROVIDER_ID else ""),
+            "provider": provider, "model": model or "",
             "cwd": cwd or config.load()["default_cwd"], "messages": [], "todos": [],
             "effort": effort if effort in EFFORTS else config.load().get("effort", "medium"),
             "mode": mode if mode in ("chat", "code") else "code", **({"owner": owner} if owner else {}), **{k: v for k, v in more.items() if v}}
@@ -40,7 +40,10 @@ def new_chat(cwd: str | None = None, provider: str | None = None, model: str | N
 
 
 def load_chat(cid: str) -> dict:
-    return json.loads(config.patiently(lambda: _file(cid).read_text(encoding="utf-8")))
+    chat = json.loads(config.patiently(lambda: _file(cid).read_text(encoding="utf-8")))
+    if chat.get("provider") == "rio":                # Rio 9B, which older versions came with
+        chat.update(config.default_model())
+    return chat
 
 
 def save_chat(chat: dict, touch: bool = True):

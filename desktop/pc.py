@@ -136,7 +136,7 @@ def look_at_log():
 
 def start():
     global _started
-    if _started or config.ATTACH:
+    if _started:
         return
     _started = True
 

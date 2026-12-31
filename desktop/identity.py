@@ -169,8 +169,7 @@ def asks_first(tool: str, connected: bool) -> str:
 
 # ===================================================================== what the model is told
 def model_label(provider: str, model: str) -> str:
-    name = config.model_prefs(provider, model).get("name")
-    return name or ("Rio 9B" if provider == config.RIO_PROVIDER_ID else model)
+    return config.model_prefs(provider, model).get("name") or model
 
 
 def persona(provider: str, model: str) -> str:

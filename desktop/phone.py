@@ -6,9 +6,6 @@ app and hand over the addresses, the key and the certificate's fingerprint. Noth
 
 Away from home the phone uses this PC's Tailscale address: a private, encrypted network between the user's own
 devices, so nothing here is open to the internet. The app checks the certificate on every address it tries.
-
-    pythonw -m desktop.phone            # serve the phone next to a RioFlow app that is already open, using its engine
-    python  -m desktop.phone --connect  # the same, and set up the plugged-in phone first
 """
 from __future__ import annotations
 
@@ -21,7 +18,6 @@ import secrets
 import shutil
 import socket
 import subprocess
-import sys
 import threading
 import time
 from pathlib import Path
@@ -168,30 +164,3 @@ def disconnect() -> dict:
         keyring.delete_password(config.KEYRING_SERVICE, _KEY_NAME)
     _key = ""
     return {"ok": True}
-
-
-# ------------------------------------------------------------------ next to a RioFlow app that is already open
-def main():
-    from desktop.mcp import HUB
-    from desktop.runtime import RUNTIME
-    from desktop.skywave import SKY
-    config.ATTACH = os.environ.get("RIO_ATTACH", "http://127.0.0.1:8095")
-    config.BROWSER_PROFILE = config.HOME / "browser-profile-phone"     # the open app holds the usual one
-    SKY.unavailable = "Sky Wave can't be used from the phone yet: its stop shortcut only reaches the RioFlow app on the PC."
-    if not serve():
-        sys.exit(1)
-    RUNTIME.start()
-    HUB.start_all()
-    if "--connect" in sys.argv:
-        connect()
-    print("RioFlow is serving the phone", flush=True)
-    try:
-        threading.Event().wait()
-    finally:
-        HUB.close()
-
-
-if __name__ == "__main__":
-    if sys.stdout is None:
-        sys.stdout = sys.stderr = open(config.HOME / "rio-phone.log", "w", encoding="utf-8", errors="replace", buffering=1)
-    main()

@@ -6,12 +6,24 @@ $("#openSettings").onclick = () => openSettings("general");
 function openSettings(section = "general") {
   const nav = el("div", { class: "m-nav" });
   const content = el("div", { class: "m-content" });
-  const sections = isMember() ? { mine: "Your account" } : { general: "General", people: "People", identity: "Identity", models: "Models & keys", accounts: "Accounts", messengers: "Messengers", mcp: "Tools", share: "API", data: "Your data", advanced: "Advanced" };
+  const groups = isMember() ? [["", { mine: ["Your account", "i-user", sMine] }]] : [
+    ["You", { general: ["General", "i-gear", sGeneral], identity: ["Identity", "i-user", sIdentity], data: ["Your data", "i-box", sData] }],
+    ["AI", { models: ["Models & keys", "i-chip", sModels], mcp: ["Tools", "i-plug", sMcp], share: ["API", "i-code", sShare] }],
+    ["Connections", { accounts: ["Accounts", "i-mail", sAccounts], messengers: ["Messengers", "i-chat", sMessengers], people: ["People", "i-laptop", sPeople] }],
+    ["System", { advanced: ["Advanced", "i-tune", sAdvanced] }]];
+  const sections = Object.assign({}, ...groups.map(g => g[1]));
   if (!sections[section]) section = Object.keys(sections)[0];
-  const show = k => { $$("button", nav).forEach(b => b.classList.toggle("active", b.dataset.k === k)); $(".active", nav).scrollIntoView({ block: "nearest", inline: "center" }); content.textContent = ""; ({ mine: sMine, share: sShare, messengers: sMessengers, data: sData, people: sPeople, general: sGeneral, identity: sIdentity, models: sModels, accounts: sAccounts, mcp: sMcp, advanced: sAdvanced })[k](content); };
-  for (const [k, v] of Object.entries(sections)) nav.append(el("button", { "data-k": k, onclick: () => show(k) }, v));
+  const show = k => {
+    $$("button", nav).forEach(b => { b.classList.toggle("active", b.dataset.k === k); b.setAttribute("aria-current", b.dataset.k === k); });
+    $(".active", nav).scrollIntoView({ block: "nearest", inline: "center" }); content.textContent = ""; content.scrollTop = 0; sections[k][2](content);
+  };
+  for (const [name, items] of groups) {
+    if (name) nav.append(el("div", { class: "m-group" }, name));
+    for (const [k, [label, pic]] of Object.entries(items)) nav.append(el("button", { "data-k": k, onclick: () => show(k) }, icon(pic), label));
+  }
   modal([el("div", { class: "m-head" }, "Settings", el("span", { class: "grow" }), el("button", { class: "icon-btn", onclick: closeModal }, icon("i-close"))),
     el("div", { class: "m-body" }, nav, content)]);
+  $("#modalCard").classList.add("settings");
   show(section);
 }
 async function saveSettings(changes, msg = "Saved") {
@@ -96,9 +108,6 @@ function providerMenu(p, anchor) {
   ].filter(Boolean));
 }
 function sModels(c) {
-  const rt = S.state.runtime;
-  if (providerOf("rio")) c.append(el("div", { class: "card" }, el("div", { class: "top" }, icon("rio-logo", "ic"), el("span", { class: "nm" }, nameOf(providerOf("rio"), "rio")), el("span", { class: "tag " + ({ ready: "ok", error: "bad", idle: "" }[rt.state] ?? "warn") }, { idle: "loads when used" }[rt.state] || rt.state), el("span", { class: "grow" }), el("span", { class: "tag" }, "On this PC")),
-    el("div", { class: "muted", style: "margin-top:6px;font-size:13px" }, rt.message || "", rt.device ? ` · ${rt.device}` : ""), modelRow(providerOf("rio"))));
   const mine = providerOf("downloads")?.models || [];
   c.append(el("div", { class: "card" }, el("div", { class: "top" }, icon("i-chip", "ic"), el("span", { class: "nm" }, "Downloaded models"), el("span", { class: "grow" }), el("button", { class: "btn sm primary", onclick: openCatalogue }, "Get models")),
     el("div", { class: "muted", style: "margin-top:6px;font-size:13px" }, mine.length ? mine.join(", ") : "None yet. Find free models that run on this PC.")));
@@ -156,7 +165,7 @@ function sMcp(c) {
     el("label", { class: "check" }, imp, "Also use the tools set up in Claude, Codex, OpenClaw and other AI apps on this PC"),
     el("div", { class: "muted", style: "font-size:12.5px;margin:4px 0 0 26px" }, S.state.tool_apps.length ? `Found here: ${S.state.tool_apps.join(", ")}. New ones are picked up by themselves.` : "None found here yet. When you set some up there, RioFlow finds them by itself."),
     fromClaude.length ? el("div", { class: "muted", style: "font-size:12.5px;margin:4px 0 0 26px" }, `Skills from Claude: ${fromClaude.join(", ")}`) : "",
-    el("h3", { style: "margin:20px 0 8px;font-size:14px" }, "RioFlow's own skills"),
+    el("h3", {}, "RioFlow's own skills"),
     own.length ? "" : el("p", { class: "muted", style: "font-size:12.5px;margin:0" }, "None yet. When RioFlow has done a job the way you like it, tell it to save that as a skill."),
     ...own.map(k => el("div", { class: "card" }, el("div", { class: "top" }, el("span", { class: "nm" }, k.name), el("span", { class: "grow" }), el("button", { class: "btn sm", onclick: async () => {
       if (!await ask({ title: `Delete the skill “${k.name}”?`, text: "RioFlow forgets how to do this job.", ok: "Delete", danger: true })) return;
@@ -207,7 +216,7 @@ function sAccounts(c) {
   const box = el("div", {});
   const draw = () => {
     box._shown = JSON.stringify(S.state.mcp); box.textContent = "";
-    box.append(el("h3", { style: "margin:4px 0 8px;font-size:14px" }, "Email"),
+    box.append(el("h3", {}, "Email"),
       ...S.state.mail.map(m => el("div", { class: "card" }, el("div", { class: "top" }, el("span", { class: "nm" }, m.label), el("span", { class: "tag ok" }, "connected"), el("span", { class: "grow" }),
         el("button", { class: "btn sm", onclick: async () => {
           if (!await ask({ title: `Disconnect ${m.address}?`, text: "RioFlow deletes the saved app password. Your emails are not touched.", ok: "Disconnect", danger: true })) return;
@@ -216,7 +225,7 @@ function sAccounts(c) {
         } }, "Disconnect")), el("div", { class: "muted", style: "margin-top:4px" }, m.address))),
       el("div", { class: "card" }, el("div", { class: "top" }, el("span", { class: "nm" }, S.state.mail.length ? "Another email account" : "Gmail, Yahoo, iCloud and more"), el("span", { class: "grow" }), el("button", { class: "btn sm primary", onclick: mailForm }, "Connect")),
         el("div", { class: "muted", style: "font-size:12.5px;margin-top:4px" }, "RioFlow can search and read your emails and write new ones. It always shows you an email before it is sent, and it can't delete any.")),
-      el("h3", { style: "margin:20px 0 8px;font-size:14px" }, "Other accounts"));
+      el("h3", {}, "Other accounts"));
     for (const [id, a] of Object.entries(S.state.accounts)) {
       const m = S.state.mcp.find(x => x.name === id && x.account), [text, cls] = m ? TOOL_STATE[m.state] || [m.state, "warn"] : [];
       box.append(el("div", { class: "card" }, el("div", { class: "top" }, el("span", { class: "nm" }, a.label), m ? el("span", { class: "tag " + cls }, m.state === "running" ? "connected" : text) : null, el("span", { class: "grow" }),
@@ -259,22 +268,17 @@ function remoteBox() {
 }
 function sAdvanced(c) {
   const s = S.state.settings;
-  const url = el("input", { value: s.rio_server_url, placeholder: "leave empty to run RioFlow here" });
-  const ctx = el("input", { type: "number", value: s.rio_context || "", placeholder: "262144", min: 4096, step: 4096 });
   const dev = el("select", {}, ...[["auto", "Auto (fastest)"], ["gpu", "Graphics card"], ["cpu", "CPU only"]].map(([v, t]) => el("option", { value: v, selected: s.rio_device === v }, t)));
   const always = el("div", {}, s.always_allow.length ? s.always_allow.map(n => el("span", { class: "tag", style: "margin:0 6px 6px 0;display:inline-block" }, n)) : el("span", { class: "muted" }, "None"));
-  const rio = !!providerOf("rio");
-  c.append(...[rio && field("Rio 9B server URL", url, "Use a Rio 9B server that is already running (an OpenAI-compatible llama-server). Empty: RioFlow starts its own."),
-    field("Run models on", dev, "Auto uses the fastest engine for this PC: CUDA on NVIDIA cards, Vulkan on AMD and Intel GPUs, and the CPU when there is no usable GPU."),
-    rio && field("Rio 9B context size (tokens)", ctx, "The most a chat can use. RioFlow starts small and makes more room as a chat grows. Empty means up to the full 256K."),
-    el("button", { class: "btn primary", onclick: () => saveSettings({ rio_server_url: url.value.trim(), rio_context: +ctx.value || 0, rio_device: dev.value }, "Saved. A model that is loaded starts again") }, "Save"),
-    window.pywebview ? [el("h3", { style: "margin:22px 0 8px;font-size:14px" }, "RioFlow on your phone"),
+  dev.onchange = () => saveSettings({ rio_device: dev.value }, "Saved. A loaded model starts again with your next message");
+  c.append(...[field("Run downloaded models on", dev, "Auto uses the fastest engine for this PC: CUDA on NVIDIA cards, Vulkan on AMD and Intel GPUs, and the processor when there is no usable graphics card."),
+    window.pywebview ? [el("h3", {}, "RioFlow on your phone"),
       el("p", { class: "muted", style: "margin:0 0 10px;font-size:13px" }, "Plug in your Android phone once, with USB debugging on. RioFlow installs its app there and signs it in. After that it works while RioFlow is running here, also with its window closed. The phone can do everything RioFlow can do here, so press Disconnect if you lose it."),
       el("p", { class: "muted", style: "margin:0 0 10px;font-size:13px" }, S.state.addresses.away ? `Away from home: ready, through Tailscale (${S.state.addresses.away}). The phone needs Tailscale switched on, signed in to the same account.` : "Away from home: install Tailscale (free, tailscale.com/download) on this PC and on the phone, and sign in to the same account on both. Then open RioFlow on the phone once at home."),
       el("div", { style: "display:flex;gap:8px" }, phoneButton("Connect phone", "connect", "RioFlow is open on your phone"),
         S.state.phone ? phoneButton("Disconnect", "disconnect", "The phone can no longer use RioFlow") : null),
       el("div", { style: "margin-top:12px" }, field("Remote control", el("label", { class: "check" }, remoteBox(), "Let the phone and your other computers show this PC's screen and use its mouse and keyboard"), "You start it from the phone or the other computer. Ctrl+Alt+X on this PC stops it.")),
-      el("h3", { style: "margin:22px 0 8px;font-size:14px" }, "RioFlow on another computer"),
+      el("h3", {}, "RioFlow on another computer"),
       el("p", { class: "muted", style: "margin:0 0 10px;font-size:13px" }, "Use RioFlow Companion on a Windows laptop, or open RioFlow in the web browser of a Mac or any other device. It can do everything the phone can. RioFlow can also do its work on that laptop instead of this PC: switch on “Let RioFlow work on this computer” at the bottom of the Companion window."),
       ...S.state.devices.filter(d => !d.person).map(d => el("div", { class: "mem" }, el("span", { class: "grow" }, d.name, el("span", { class: "muted" }, ` since ${new Date(d.added * 1000).toLocaleDateString()}`)),
         el("button", { class: "btn sm", onclick: async () => {
@@ -283,7 +287,7 @@ function sAdvanced(c) {
           await refreshState(); openSettings("advanced");
         } }, "Remove"))),
       el("button", { class: "btn", style: "margin-top:6px", onclick: deviceModal }, "Connect a computer")] : null,
-    el("h3", { style: "margin:22px 0 8px;font-size:14px" }, "Always allowed"), always,
+    el("h3", {}, "Always allowed"), always,
     s.always_allow.length ? el("button", { class: "btn sm", onclick: () => saveSettings({ always_allow: [] }, "Cleared").then(() => openSettings("advanced")) }, "Ask again for all of these") : null,
     el("p", { class: "muted", style: "font-size:12.5px;margin-top:22px" }, "RioFlow keeps chats, settings and the model in your user folder under .rio. RioFlow is made by Arcsteel Reactor Studios."),
     el("p", { class: "muted", style: "font-size:12.5px" }, `Version ${S.state.version}`)].flat().filter(Boolean));

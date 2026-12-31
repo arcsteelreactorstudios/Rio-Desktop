@@ -25,7 +25,7 @@ from pathlib import Path
 
 # what an older RioFlow left behind: a chat without an owner, and a device without a person
 Path(H, "chats").mkdir(parents=True)
-Path(H, "chats", "aaaaaaaaaaaa.json").write_text(json.dumps({"id": "aaaaaaaaaaaa", "title": "ADMINTITLE", "created": 1, "updated": time.time(), "provider": "rio", "model": "rio", "cwd": H,
+Path(H, "chats", "aaaaaaaaaaaa.json").write_text(json.dumps({"id": "aaaaaaaaaaaa", "title": "ADMINTITLE", "created": 1, "updated": time.time(), "provider": "downloads", "model": "Small-4B", "cwd": H,
     "messages": [{"role": "user", "content": "ADMINSECRET plans"}, {"role": "assistant", "content": "ok"}], "todos": [], "effort": "low", "mode": "chat"}))
 import hashlib
 Path(H, "devices.json").write_text(json.dumps([{"id": "old1", "name": "Old laptop", "added": 1, "key": hashlib.sha256(b"oldkey").hexdigest()}]))
@@ -101,6 +101,7 @@ def fake(provider, model, system, messages, tools_, cancel, effort):
 
 providers.stream_turn = fake
 providers.context_window = lambda *a: 0
+providers.RUNTIME.holds = lambda model: True              # as after a real reply
 
 
 def talk(who, cid, text, *steps):
@@ -159,10 +160,10 @@ ok("a chat can't be moved to a folder", A.patch(f"/api/chats/{a}", json={"cwd": 
 
 # ---- online models cost the admin money
 ok("online models only for whom the admin chose", A.post("/api/chats", json={"provider": "cloud", "model": "big"}).status_code == 400 and A.patch(f"/api/chats/{a}", json={"provider": "cloud", "model": "big"}).status_code == 400
-   and [p["id"] for p in A.get("/api/state").json()["providers"]] == ["rio"] and B.patch(f"/api/chats/{b}", json={"provider": "cloud", "model": "big"}).status_code == 200)
+   and [p["id"] for p in A.get("/api/state").json()["providers"]] == ["downloads"] and B.patch(f"/api/chats/{b}", json={"provider": "cloud", "model": "big"}).status_code == 200)
 admin.patch(f"/api/people/{ben}", json={"online": False})
 ok("and taken back at once", B.post(f"/api/chats/{b}/send", json={"text": "hi"}).status_code == 400)
-B.patch(f"/api/chats/{b}", json={"provider": "rio", "model": "rio"})
+B.patch(f"/api/chats/{b}", json={"provider": "downloads", "model": "Small-4B"})
 
 # ---- what the model is told and may do
 last = [x for x in sent if "ANASECRET" in x["messages"]][-1]
@@ -294,7 +295,7 @@ with sync_playwright() as p:
         ok(f"{part}: it answers", wait(m, lambda: "fine" in m.inner_text("#transcript")), m.inner_text("#transcript"))
         m.screenshot(path=O + f"/member-{part}.png")
         m.evaluate("modelMenu($('#composerModel'))")
-        ok(f"{part}: the model menu", "Rio 9B" in m.inner_text("#menu") and "prompt" not in m.inner_text("#menu") and "Cloud" not in m.inner_text("#menu"), m.inner_text("#menu"))
+        ok(f"{part}: the model menu", "Small-4B" in m.inner_text("#menu") and "prompt" not in m.inner_text("#menu") and "Cloud" not in m.inner_text("#menu"), m.inner_text("#menu"))
         m.evaluate("hideMenu();phoneSheet()")
         ok(f"{part}: the options", "Control this PC" not in m.inner_text("#modalCard") and "Memory" in m.inner_text("#modalCard"))
         m.evaluate("memoryModal()"); m.wait_for_timeout(300)

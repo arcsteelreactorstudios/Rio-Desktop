@@ -15,7 +15,7 @@ assert [f["text"] for f in G("/memory")]==["Likes tea","Uses Python"] and (H/"me
 f=(H/"identity/MEMORY.md"); f.write_text(f.read_text()+"\nmy own note\n"); memory.add("New fact"); memory.remove(G("/memory")[0]["id"]); t=f.read_text(); assert "my own note" in t and "Likes tea" not in t and "- New fact" in t
 m=G("/identity"); assert m["at"]=="ai_name" and not m["started"] and m["steps"][1]["answer"]=="Sam"; print("PASS older RioFlow: memory and name kept, meeting offered")
 chat=chats.new_chat(str(H),mode="code"); sp=lambda **k:prompts.system_prompt({**chat,**k})
-assert "running on the model Rio 9B" in sp() and "no name of your own yet" in sp() and "Name: Sam" in sp(); print("PASS before the meeting it says its model and that it needs a name")
+assert "running on the model Small-4B" in sp() and "no name of your own yet" in sp() and "Name: Sam" in sp(); print("PASS before the meeting it says its model and that it needs a name")
 m=A("ai_name","You can call yourself Nova!"); assert m["steps"][0]["answer"]=="Nova" and m["at"]=="user_name" and "what should I call you" in m["reply"],m["reply"]
 P("/identity/answer",{"step":"ai_name","answer":["x"*60]},400); P("/identity/answer",{"step":"nope","answer":["x"]},400); P("/identity/answer",{"step":"ai_name","answer":"x"},400); P("/identity/answer",{"step":"ai_name","answer":[" "]},400)
 m=A("user_name","call me Alex"); assert m["at"]=="personality" and config.load()["user_name"]=="Alex"==G("/state")["settings"]["user_name"]
@@ -33,7 +33,7 @@ assert G("/identity")["reply"]==m["reply"]; assert P("/identity/introduction",{"
 # every model and mode gets it
 p=config.add_provider("custom","http://127.0.0.1:9/v1","","Other",["zed-7b"])["id"]
 for mode in("chat","code"):
-    for pr,mo,lab in(("rio","rio","Rio 9B"),(p,"zed-7b","zed-7b")):
+    for pr,mo,lab in(("downloads","Small-4B","Small-4B"),(p,"zed-7b","zed-7b")):
         t=sp(provider=pr,model=mo,mode=mode); assert "You are Orion" in t and f"model {lab}" in t and "likes puns" in t and "Name: Alex" in t and "I build robots" in t and "Never do this: Spend money" in t and "New fact" in t,(mode,pr)
 config.set_model(p,"zed-7b",None,"You are a pirate."); t=sp(provider=p,model="zed-7b"); assert t.startswith("You are a pirate.") and "Name: Orion" in t
 sub=prompts.system_prompt(chat,True); assert "Spend money" in sub and "likes puns" not in sub; print("PASS every model, both modes and a custom prompt know the identity")

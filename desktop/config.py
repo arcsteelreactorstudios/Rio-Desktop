@@ -17,7 +17,7 @@ from pathlib import Path
 import keyring
 
 PROJECT = Path(__file__).resolve().parent.parent
-VERSION = "1.0.44"                 # also in packaging/rio.iss
+VERSION = "1.0.45"                 # also in packaging/rio.iss
 FROZEN = getattr(sys, "frozen", False)
 # files shipped with the app (web UI, chat template): next to the code, or in PyInstaller's bundle folder
 BUNDLE = Path(getattr(sys, "_MEIPASS", PROJECT))
@@ -31,12 +31,9 @@ IDENTITY = HOME / "identity"      # who the assistant is (desktop/identity.py) a
 MCP_FILE = HOME / "mcp.json"
 BROWSER_PROFILE = HOME / "browser-profile"
 KEYRING_SERVICE = "Rio Desktop"
-ATTACH = ""                      # set by desktop/phone.py: use the engine of the RioFlow app already open on this PC
 for d in (HOME, CHATS, MODELS, BIN):
     d.mkdir(parents=True, exist_ok=True)
 
-# Rio 9B, which older versions came with. Whoever has it keeps it; it is no longer downloaded.
-RIO_FILE = MODELS / "rio-9b-q4_k_m.gguf"
 LLAMA_BUILD = "b13544"
 LLAMA_RELEASE = f"https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA_BUILD}/"
 LLAMA_BUILDS = {                 # engine -> archives unpacked into one folder
@@ -45,8 +42,6 @@ LLAMA_BUILDS = {                 # engine -> archives unpacked into one folder
     "cuda12": [f"llama-{LLAMA_BUILD}-bin-win-cuda-12.4-x64.zip", "cudart-llama-bin-win-cuda-12.4-x64.zip"],
 }
 LLAMA_LOCAL_COPIES = [BUNDLE / "llama", PROJECT / "tools" / f"llama-{LLAMA_BUILD}"]   # Vulkan; the installer ships it
-RIO_CONTEXT = 262144             # RioFlow's full 256K context window, on every PC
-RIO_TEMPLATE = BUNDLE / "data" / "rio_template_qwen35.jinja"
 
 # Provider presets. "openai" kind = any OpenAI-compatible /chat/completions API (also Ollama, LM Studio).
 PRESETS = {
@@ -63,9 +58,7 @@ PRESETS = {
     "lmstudio":   {"label": "LM Studio (local)", "kind": "openai", "base_url": "http://127.0.0.1:1234/v1", "key": False},
     "custom":     {"label": "Custom (OpenAI-compatible)", "kind": "openai", "base_url": "", "key": False},
 }
-RIO_PROVIDER_ID = "rio"
-DOWNLOADS_ID = "downloads"       # the models from the catalogue (desktop/catalogue.py)
-IN_RIO = (RIO_PROVIDER_ID, DOWNLOADS_ID)     # both run in RioFlow's own engine, which holds one model at a time
+DOWNLOADS_ID = "downloads"       # the models from the catalogue (desktop/catalogue.py), in RioFlow's own engine, which holds one at a time
 DOWNLOADS_FILE = HOME / "catalogue.json"
 DOWNLOADED_CONTEXT = 32768       # what a downloaded model starts with: a chat with tools fits, and so does an 8 GB card
 
@@ -77,16 +70,13 @@ DEFAULTS = {
     "use_claude_desktop_mcp": False,    # use the tools set up in Claude, Codex and other AI apps on this PC (desktop/other_apps.py)
     "tools_off": [],             # MCP servers the user switched off
     "mail": [],                  # connected email accounts: [{"address", "service"}]; app passwords in keyring (desktop/mail.py)
-    "rio_server_url": "",        # optional: use an already running llama-server instead of starting one
-    "rio_context": 0,            # 0 = RioFlow's full 256K window (RIO_CONTEXT)
     "user_name": "",
     "introduction": "",          # the first meeting: the question it is at, "finish", or "done" (desktop/meeting.py)
     "always_ask": [],            # asked about even in Auto-approve: "commands", "connected" (MCP tools)
     "connected_tools": True,     # whether the assistant may use MCP tools at all
     "effort": "medium",          # default effort for new chats: low, medium, high, extra or max
     "one_kind": False,           # chats from when there was a Chat mode were made ordinary ones (chats.one_kind)
-    "rio_device": "auto",        # where RioFlow runs: auto (fastest this PC has), gpu or cpu
-    "rio_model_path": "",        # a Rio 9B GGUF the user already has, used instead of downloading one
+    "rio_device": "auto",        # where downloaded models run: auto (fastest this PC has), gpu or cpu
     "injection_guard": False,    # prompt-injection protection (desktop/guard.py), switched in Settings > General
     "kalibridge_dir": "",        # a KaliBridge set up outside RioFlow, which RioFlow uses (desktop/kalibridge.py)
     "kalibridge_offer": False,   # KaliBridge was ticked in the installer: open its setup once
@@ -164,19 +154,10 @@ def update(**changes) -> dict:
 
 
 # ------------------------------------------------------------------ providers and keys
-_RIO = {"id": RIO_PROVIDER_ID, "label": "Rio 9B", "kind": "openai", "local": True, "models": ["rio"]}
-
-
-def has_rio() -> bool:
-    """Whether this PC has Rio 9B, from an older version, a file of the user's or a server they run."""
-    s = load()
-    return bool(ATTACH or s["rio_server_url"] or RIO_FILE.exists() or s["rio_model_path"] and Path(s["rio_model_path"]).is_file())
-
-
 def providers() -> list[dict]:
     """What runs in RioFlow's own engine first, then the user's providers."""
     mine = _downloads_provider()
-    return ([_RIO] if has_rio() else []) + ([mine] if mine["models"] else []) + load()["providers"]
+    return ([mine] if mine["models"] else []) + load()["providers"]
 
 
 def downloads() -> list[dict]:
@@ -200,8 +181,6 @@ def _downloads_provider() -> dict:
 def get_provider(pid: str) -> dict:
     if pid == DOWNLOADS_ID:
         return _downloads_provider()         # also when the last one was deleted: its chats still open
-    if pid == RIO_PROVIDER_ID:
-        return dict(_RIO)                    # the same for chats with Rio 9B
     for p in providers():
         if p["id"] == pid:
             return p
@@ -226,8 +205,6 @@ def default_model() -> dict:
 
 
 def local_default() -> dict:
-    if has_rio():
-        return {"provider": RIO_PROVIDER_ID, "model": "rio"}
     return {"provider": DOWNLOADS_ID, "model": next((i["id"] for i in downloads()), "")}
 
 

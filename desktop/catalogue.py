@@ -288,7 +288,7 @@ def get(repo: str, file: str) -> dict:
         if shutil.disk_usage(config.HOME).free < version["size"] + waiting + KEEP_FREE:
             raise ValueError(f"There isn't enough free space: this needs {version['size'] / 1e9:.0f} GB, and RioFlow leaves 10 GB free for Windows.")
         mid = re.sub(r"[^\w.-]+", "-", file.split("/")[-1])
-        if mid == "rio" or any(i["id"].lower() == mid.lower() for i in items):
+        if any(i["id"].lower() == mid.lower() for i in items):
             mid = f"{repo.split('/')[0]}-{mid}"
         if any(i["id"].lower() == mid.lower() for i in items):
             raise ValueError("You already have a model with this name.")

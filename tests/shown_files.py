@@ -72,7 +72,7 @@ REPLY = f"""Done. The video is at {W}\\my videos\\clip v1.2 final.mp4. The pictu
 - in Kali: /workspace/scan.txt
 
 Not there: `gone.png`, `\\\\evil.example\\share\\x.png`, `//evil.example/share/y.png`, https://example.com/z.png, `pic.png` again."""
-ch = chats.new_chat(str(W), "rio", "rio", None, "code")
+ch = chats.new_chat(str(W), "downloads", "Small-4B", None, "code")
 cid = ch["id"]
 ch["title"] = "Files"
 ch["messages"] = [{"role": "user", "content": "Make them"}, {"role": "assistant", "content": REPLY}]

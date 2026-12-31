@@ -50,7 +50,7 @@ def later(chat_id: str):
     global _worker
     from desktop import automations, titles    # they import the engine, which imports this module
     unnamed = titles.due(load_chat(chat_id))
-    if config.ATTACH or load_chat(chat_id).get("temporary") or not (unnamed or _wanted(owner(chat_id) or "") or automations.of_chat(chat_id)):
+    if load_chat(chat_id).get("temporary") or not (unnamed or _wanted(owner(chat_id) or "") or automations.of_chat(chat_id)):
         return
     with _wake:
         _todo[chat_id] = time.time() + (min(QUIET, 2) if unnamed else QUIET)
@@ -126,7 +126,7 @@ def can_ask(chat: dict) -> bool:
     """Whether its model can answer now without starting a server or swapping the loaded model only for this."""
     provider = config.get_provider(chat["provider"])
     return not (local_server.keeps_up(provider) and local_server.is_off(provider)) \
-        and (provider["id"] not in config.IN_RIO or providers.RUNTIME.model == chat["model"] == "rio" or providers.RUNTIME.holds(chat["model"]))
+        and (provider["id"] != config.DOWNLOADS_ID or providers.RUNTIME.holds(chat["model"]))
 
 
 def look(cid: str, cancel: threading.Event) -> int:

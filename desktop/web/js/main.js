@@ -10,7 +10,6 @@
     for (let i = 0; i < 4 && !S.chat; i++) await openChat(START_CHAT).catch(() => { });
   })();
   webMessages();
-  if (!isMember() && innerWidth >= 1100) openPane("env");
   if (S.state.settings.introduction === "done") return afterMeeting();
   await askMine();
   if (!S.state.default_model.model) await chooseModel();

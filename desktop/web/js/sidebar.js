@@ -34,6 +34,7 @@ async function refreshState() {
   $("#planCount").textContent = stuckPlans ? `${stuckPlans} ${stuckPlans === 1 ? "needs" : "need"} you` : st.plans.filter(p => ["planning", "running"].includes(p.state)).length || "";
   $("#planCount").classList.toggle("warn", !!stuckPlans);
   $("#studyCount").textContent = st.study.reduce((n, s) => n + s.due, 0) || "";
+  $("#moreDot").classList.toggle("hidden", !stuckPlans && !st.watch.on);
   $("#watchCount").textContent = st.watch.on ? (st.watch.away ? "On, you are out" : "On") : ""; $("#watchCount").classList.toggle("warn", st.watch.on);
   $("#knowCount").textContent = st.knowledge.length || "";
   $("#taskCount").textContent = st.tasks.filter(t => t.on).length || "";
@@ -93,6 +94,9 @@ function askHint() {                                          // what the empty 
   $("#input").placeholder = S.research ? (narrow.matches ? "What should RioFlow find out?" : "What should RioFlow find out? Add a screenshot to find a website…") : `Ask ${S.state?.name || "RioFlow"} anything, or give it a job…`;
 }
 $("#newChat").onclick = () => goHome();
+function showMore(on) { $("#moreNav").classList.toggle("hidden", !on); $("#openMore").setAttribute("aria-expanded", on); localStorage.setItem("rio_more", on ? "1" : ""); }
+$("#openMore").onclick = () => showMore($("#moreNav").classList.contains("hidden"));
+showMore(!!localStorage.getItem("rio_more"));
 function showSide(on) { $("#app").classList.toggle("side-hidden", !on); $("#expandSide").classList.toggle("hidden", on); }
 $("#collapseSide").onclick = () => showSide(false);
 $("#expandSide").onclick = () => showSide(true);

@@ -133,7 +133,7 @@ files = [ask("GET", f"/api/artifacts/{a}/{n}", None, key)[0] for a, n in (("..",
 ok("it can't read files through an artifact's address", all(s >= 400 for s in files), files)
 
 # ---- text from outside must not run in the page
-c = chats.new_chat(H, "rio", "rio", None, "code")
+c = chats.new_chat(H, "downloads", "Small-4B", None, "code")
 x = "<img src=x onerror=window.HACKED=1><script>window.HACKED=1</script> [a](javascript:window.HACKED=1) [b](JaVaScRiPt:window.HACKED=1) ![c](x\"onerror=\"window.HACKED=1) `<svg onload=window.HACKED=1>`\n\n```html\n</code></pre><img src=x onerror=window.HACKED=1>\n```\n\n| a |\n|---|\n| <img src=x onerror=window.HACKED=1> |\n\n<https://x.example/\"onmouseover=\"window.HACKED=1>"
 c.update(title=x[:80], messages=[{"role": "user", "content": x}, {"role": "assistant", "content": x, "tool_calls": [{"id": "1", "type": "function", "function": {"name": "WebFetch", "arguments": json.dumps({"url": x})}}]},
                                   {"role": "tool", "tool_call_id": "1", "name": "WebFetch", "content": x}, {"role": "assistant", "content": x},

@@ -66,7 +66,7 @@ with __import__("socket").socket() as free:                    # a port of its o
 RUNTIME._ensure_llama = lambda: sys.executable
 RUNTIME._pick_device = lambda exe: (None, 0)
 local_server.on_this_pc = lambda: ""
-RUNTIME.downloaded_args = lambda exe, model, port: [sys.executable, str(Path("tests/catalogue.py")), "engine", str(port), RUNTIME.model, "-c", "1"]
+RUNTIME.args = lambda exe, model, port: [sys.executable, str(Path("tests/catalogue.py")), "engine", str(port), RUNTIME.model, "-c", "1"]
 c = TestClient(server.app, base_url="http://127.0.0.1", headers={"x-rio-token": server.TOKEN})
 state = lambda: c.get("/api/state").json()
 

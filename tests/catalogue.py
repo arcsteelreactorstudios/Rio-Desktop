@@ -117,10 +117,8 @@ with __import__("socket").socket() as free:                    # a port of its o
     sys.modules["desktop.runtime"]._free_port = lambda *a, port=free.getsockname()[1]: port
 RUNTIME._ensure_llama = lambda: sys.executable
 RUNTIME._pick_device = lambda exe: (None, 0)
-real_args = RUNTIME.downloaded_args
-RUNTIME.args = lambda exe, model, port, mtp=True: [sys.executable, __file__, "engine", str(port), "rio", "-c", "1"]
-RUNTIME.downloaded_args = lambda exe, model, port: [sys.executable, __file__, "engine", str(port), RUNTIME.model, *real_args(exe, model, port)[1:]]
-RUNTIME._rio_file = lambda: "rio.gguf"
+real_args = RUNTIME.args
+RUNTIME.args = lambda exe, model, port: [sys.executable, __file__, "engine", str(port), RUNTIME.model, *real_args(exe, model, port)[1:]]
 phone._key = "P" * 43
 config.update(introduction="done", learn=False, permission_mode="ask", user_name="Zed", mode="chat")
 c = TestClient(server.app, base_url="http://127.0.0.1", headers={"x-rio-token": server.TOKEN})
@@ -190,8 +188,6 @@ arg = first.args
 ok("with its own settings", all(x in arg for x in ("--jinja", "32768")) and "--chat-template-file" not in arg and str(d) in arg, arg)
 b, said = chat("split-Q4_K_M")
 ok("another takes its place, never beside it", said == "I am split-Q4_K_M" and first.poll() is not None, said)
-_, said = chat("rio", "rio")
-ok("RioFlow's own model comes back the same way", said == "I am rio" and RUNTIME.model == "rio", said)
 ok("the first chat still works", say(a) == "I am tiny-Q4_K_M")
 ok("context size", c.post("/api/providers/downloads/context", json={"size": 16384, "model": "tiny-Q4_K_M"}).json() == {"size": 16384, "max": 65536} and say(a) and "16384" in RUNTIME.proc.args
    and c.post("/api/providers/downloads/context", json={"size": 99999999, "model": "tiny-Q4_K_M"}).status_code == 400)
@@ -204,7 +200,7 @@ config.update(helper_model={})
 c.patch("/api/models", json={"provider": "downloads", "model": "split-Q4_K_M", "default": True})
 ok("can be the default", config.default_model()["model"] == "split-Q4_K_M")
 say(b); c.delete("/api/catalogue/split-Q4_K_M")
-ok("deleting a loaded one lets go of it first", RUNTIME.proc is None and not (catalogue.FOLDER / "split-Q4_K_M").exists() and config.default_model()["provider"] == "rio")
+ok("deleting a loaded one lets go of it first", RUNTIME.proc is None and not (catalogue.FOLDER / "split-Q4_K_M").exists() and config.default_model()["model"] == "tiny-Q4_K_M", config.default_model())
 ok("its chat still opens and says what is wrong", c.get(f"/api/chats/{b}").status_code == 200 and "no longer on this PC" in (say(b), str(engine.RUNS[b].events))[1], engine.RUNS[b].events)
 ok("the built-in ones can't be edited", c.delete("/api/providers/downloads").status_code == 400)
 

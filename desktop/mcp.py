@@ -243,10 +243,9 @@ class MCPHub:
 
     def replaced(self, name: str, away: bool) -> str:
         """Why the model must not use this server, or "". From the settings, like others(). away: the chat works on a laptop."""
-        from desktop.skywave import SKY
         spec = self.specs().get(name) or {}
         said = " ".join([name, spec.get("command", ""), *map(str, spec.get("args", []))]).lower().replace("_", "-").replace(" ", "-")
-        if CONTROLS_APPS.search(said) and (away or not SKY.unavailable):
+        if CONTROLS_APPS.search(said):
             return (f"{name} isn't used in RioFlow: " + ("it would work on the PC RioFlow runs on, not on the laptop of this chat. " if away else "")
                     + "To see and use apps, call request_sky_wave, then the desktop_* tools.")
         if away and CONTROLS_FILES.search(said):

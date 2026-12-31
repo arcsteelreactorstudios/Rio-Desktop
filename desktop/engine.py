@@ -93,11 +93,6 @@ def is_active(cid: str) -> bool:
     return bool(run and not run.done)
 
 
-def last_provider() -> str:
-    saved = chats.list_saved()
-    return saved[0]["provider"] if saved else config.default_model()["provider"]
-
-
 def delete_chat(cid: str):
     if run := RUNS.get(cid):
         run.stop()
@@ -239,12 +234,6 @@ def shells(chat_id: str) -> list[dict]:
             for sid, sh in SHELLS.get(chat_id, {}).items()]
 
 
-def busy_elsewhere(chat: dict) -> bool:
-    """Phone helper only: the RioFlow app on the PC is (as far as the saved chat shows) in the middle of this chat."""
-    run = RUNS.get(chat["id"])
-    return bool(config.ATTACH) and not (run and not run.done) and unanswered(chat)
-
-
 # ===================================================================== messages between chats
 def find_chat(ref: str) -> dict:
     """A chat by id, or by its exact title when only one has it."""
@@ -264,11 +253,9 @@ def message_needs_user(sender: dict, args: dict) -> str:
         return ""                                            # the tool itself reports it
     if mode_of(sender) == "chat" and to["mode"] == "code":
         return "That chat can change files and run commands, and this one can't."
-    if to["provider"] in config.IN_RIO and (sender["provider"], sender["model"]) != (to["provider"], to["model"]) \
+    if to["provider"] == config.DOWNLOADS_ID and (sender["provider"], sender["model"]) != (to["provider"], to["model"]) \
             and not providers.RUNTIME.holds(to["model"]):
-        if to["provider"] == config.DOWNLOADS_ID or sender["provider"] in config.IN_RIO:
-            return f"That chat uses {to['model']}, which has to be loaded in place of the model that is loaded now."
-        return "That chat uses RioFlow's own model, which isn't loaded now."
+        return f"That chat uses {to['model']}, which has to be loaded in place of the model that is loaded now."
     return ""
 
 
@@ -308,7 +295,7 @@ def wake(chat_id: str, kind: str, wid: str, title: str, text: str):
         since = itertools.takewhile(lambda m: m["role"] != "user" or m.get("from"), reversed(chat["messages"]))
         woken = sum((m.get("from") or {}).get("kind") in ("command", "wake", "helper_done") for m in since)
         last = RUNS.get(chat_id)
-        if not is_active(chat_id) and not busy_elsewhere(chat) and woken < WAKES and not (last and last.cancel.is_set()):
+        if not is_active(chat_id) and woken < WAKES and not (last and last.cancel.is_set()):
             start_run(chat_id, peer=item)
             return
         waiting = INBOX.setdefault(chat_id, [])
@@ -340,7 +327,7 @@ def helper_model(chat: dict) -> dict:
         p = config.get_provider(pick["provider"]) if pick else None
     except (KeyError, ValueError):
         p = None                                             # that provider is gone
-    if p and (p["id"], pick["model"]) != (chat["provider"], chat["model"]) and (p["id"] in config.IN_RIO or p["id"] != chat["provider"] and local_server.is_local(p["base_url"])):
+    if p and (p["id"], pick["model"]) != (chat["provider"], chat["model"]) and (p["id"] == config.DOWNLOADS_ID or p["id"] != chat["provider"] and local_server.is_local(p["base_url"])):
         p = None                                             # two models at once don't fit on one graphics card
     return {"provider": p["id"], "model": pick["model"]} if p else {"provider": chat["provider"], "model": chat["model"]}
 
@@ -518,8 +505,6 @@ def _start_run(chat_id, text, attachments, peer, voice=False, research=False) ->
     if old and not old.done:
         raise RuntimeError("RioFlow is still working on this chat; stop it first")
     chat = load_chat(chat_id)
-    if busy_elsewhere(chat):
-        raise RuntimeError("RioFlow is working on this chat on the PC. Wait for it to finish, or start a new chat here.")
     people.check_model(chat.get("owner", ""), chat["provider"])
     repair(chat)                                            # a crash or older version may have left it unfinished
     base = len(chat["messages"])
@@ -568,8 +553,6 @@ def rewind(chat_id: str, ts: float, what: str) -> dict:
         if is_active(chat_id) or helpers(chat_id):
             raise RuntimeError("RioFlow is working in this chat. Stop it first.")
         chat = load_chat(chat_id)
-        if busy_elsewhere(chat):
-            raise RuntimeError("RioFlow is working on this chat on the PC. Wait for it to finish.")
         at = _message_at(chat, ts)
         files, failed = (0, []) if what == "chat" else undo.rewind(_family(chat), chat["messages"][at]["ts"])
         if what == "code":
@@ -614,8 +597,6 @@ def compact_chat(chat_id: str) -> dict:
             RUNS[chat_id].compact = True
             return {"queued": True}
         chat = load_chat(chat_id)
-        if busy_elsewhere(chat):
-            raise RuntimeError("RioFlow is working on this chat on the PC. Wait for it to finish.")
         people.check_model(chat.get("owner", ""), chat["provider"])
         repair(chat)
         save_chat(chat)

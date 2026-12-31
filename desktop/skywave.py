@@ -71,7 +71,6 @@ def _type_unicode(text: str):
 
 
 class SkyWave:
-    unavailable = ""                  # why Sky Wave can't be switched on here (desktop/phone.py)
 
     def __init__(self):
         self.active_chat: str | None = None        # Sky Wave runs for one chat at a time
@@ -87,8 +86,6 @@ class SkyWave:
 
     # ------------------------------------------------------------ state
     def on(self, chat_id: str):
-        if self.unavailable:
-            raise RuntimeError(self.unavailable)
         self.active_chat = chat_id
 
     def off(self):

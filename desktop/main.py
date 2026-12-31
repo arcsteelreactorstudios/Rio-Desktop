@@ -117,9 +117,6 @@ def main():
     while not srv.started:
         time.sleep(0.05)
 
-    if engine.last_provider() == config.default_model()["provider"] == config.RIO_PROVIDER_ID:
-        RUNTIME.start()                # downloads/starts RioFlow in the background; the UI shows progress
-    # else another model was used last or is the default: RioFlow stays out of memory until it gets a message (Runtime.ensure)
     catalogue.after_restart()
     HUB.start_all()
     chats.one_kind({x.get("chat") for x in [*automations.load(), *tasks.load(), *config.load()["messengers"].values()]})

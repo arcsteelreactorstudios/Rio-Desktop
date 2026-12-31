@@ -17,7 +17,7 @@ async function meet(only = "") {
   const close = () => { page.remove(); $("#app").inert = false; };
   const at = id => m.steps.find(s => s.id === id);
 
-  const says = text => { const b = el("div", { class: "body md" }); b.innerHTML = md(text); return el("div", { class: "msg-ai" }, icon("rio-logo", "who"), b); };
+  const says = text => { const b = el("div", { class: "body md" }); b.innerHTML = md(text); return el("div", { class: "msg-ai" }, b); };
   const you = s => el("div", { class: "msg-user" }, el("button", { class: "bubble meet-said", title: "Change this answer", onclick: () => !busy && question(s.id) },
     s.skipped ? "Skipped" : showAnswer(s.answer), icon("i-pen", "ic sm")));
   const runs = () => !m.model ? "I don't have a model to think with yet; you can choose one later" : getting(S.state.default_model) ? `My model, **${m.model}**, is still downloading, so let's use the time` : `I'm running on **${m.model}** in the RioFlow app`;
@@ -72,7 +72,7 @@ async function meet(only = "") {
     busy = true; $$("button, input, textarea", reply).forEach(b => (b.disabled = true)); back.disabled = true;
     const said = value?.join("; ");
     const mine = you({ id: s.id, answer: said, skipped: value === null });
-    const dots = el("div", { class: "msg-ai" }, icon("rio-logo", "who"), el("div", { class: "body thinking" }, el("i"), el("i"), el("i")));
+    const dots = el("div", { class: "msg-ai" }, el("div", { class: "body thinking" }, el("i"), el("i"), el("i")));
     talk.append(mine, dots); down();
     try {
       m = await api("/identity/answer", { method: "POST", body: { step: s.id, answer: value } });

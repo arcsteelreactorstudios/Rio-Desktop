@@ -62,7 +62,7 @@ def key(new: bool = False) -> str:
 
 
 def _can_share(p: dict) -> bool:
-    if p["id"] in config.IN_RIO:
+    if p["id"] == config.DOWNLOADS_ID:
         return True
     at = urlsplit(p["base_url"])
     return p["kind"] == "openai" and local_server.is_local(p["base_url"]) and at.port != PORT      # not this API itself
@@ -77,7 +77,7 @@ def models() -> list[dict]:
             continue
         for m in p["models"]:
             slot = f"{p['id']}|{m}"
-            base = name = s["models"].get(slot, {}).get("name") or ("Rio 9B" if p["id"] == config.RIO_PROVIDER_ID else m)
+            base = name = s["models"].get(slot, {}).get("name") or m
             n = 2
             while name.lower() in taken:
                 name, n = f"{base} ({n})", n + 1

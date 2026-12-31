@@ -140,8 +140,7 @@ with sync_playwright() as pw:
     g.locator(".approval button", has_text="Allow").last.click(); g.wait_for_function("!S.running")
     cid = g.evaluate("S.chat.id")
     ok("the chat is there", chats.load_chat(cid)["computer"] == lid and chats.load_chat(cid)["cwd"] == str(FAR))
-    if ph:
-        g.evaluate("openPane('env')")
+    g.evaluate("openPane('env')")
     g.wait_for_timeout(400)
     row = g.locator("#pane .d-row, #pane button", has_text="Zed's laptop").first
     ok("Details shows it", row.is_visible() and "Project notes" not in g.inner_text("#pane"), g.inner_text("#pane"))

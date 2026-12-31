@@ -324,7 +324,7 @@ def look(now: float):
 
 def start():
     global _started
-    if _started or config.ATTACH:
+    if _started:
         return
     _started = True
 

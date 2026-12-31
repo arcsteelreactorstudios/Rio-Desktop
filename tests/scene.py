@@ -18,7 +18,7 @@ from desktop import artifacts, chats, config, phone, providers, server
 providers.RUNTIME.start = providers.RUNTIME.ensure = lambda *a, **k: None
 phone.serve = lambda: True
 config.update(introduction="done", mode="code", user_name="Zed", learn=False)
-ch = chats.new_chat(H, "rio", "rio", None, "code")
+ch = chats.new_chat(H, "downloads", "Small-4B", None, "code")
 art = artifacts.show_3d(ch["id"], "A small network", [
     {"id": "in", "shape": "sphere", "position": [-4, 0, 0], "size": [.6, .6, .6], "repeat": 4, "spacing": [0, 1.2, 0], "color": "blue", "label": "Input", "animate": "pulse"},
     {"id": "mid", "shape": "sphere", "position": [0, 0, 0], "size": [.6, .6, .6], "repeat": 6, "spacing": [0, 1, 0], "color": "teal", "label": "Hidden </script>"},

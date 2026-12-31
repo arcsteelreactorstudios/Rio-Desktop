@@ -82,8 +82,7 @@ def get_chat(request: Request, cid: str, last: int = 0):
     """last: send about this many of the newest messages (0: all), from the start of one of the user's."""
     chat = chats.load_chat(cid)
     run = engine.RUNS.get(cid)
-    chat["elsewhere"] = engine.busy_elsewhere(chat)
-    chat["unanswered"] = chats.unanswered(chat) and not chat["elsewhere"]
+    chat["unanswered"] = chats.unanswered(chat)
     chat["skywave"] = SKY.is_on(cid)
     chat["queued"] = engine.queued(cid)
     chat.pop("known", None)

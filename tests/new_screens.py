@@ -38,7 +38,7 @@ shot = __import__("io").BytesIO()
 Image.new("RGB", (1280, 720), "#234").save(shot, "JPEG")
 REMOTE.frame = lambda have="", width=0, quality=0: (None if have == "f1" else shot.getvalue(), "f1", "0.5,0.5")      # nor its real screen
 
-ch = chats.new_chat(H, "rio", "rio", None, "code")
+ch = chats.new_chat(H, "downloads", "Small-4B", None, "code")
 cid = ch["id"]
 pages = [("html", "Sales", "<h1>Sales</h1><button onclick=\"this.textContent='pressed'\">go</button><div style='height:200px;background:linear-gradient(90deg,#4cc9f0,#f72585)'></div>"),
          ("svg", "Circle", "<svg xmlns='http://www.w3.org/2000/svg' width='200' height='120'><circle cx='60' cy='60' r='50' fill='teal'/></svg>"),
@@ -57,7 +57,7 @@ ch["messages"] = [{"role": "user", "content": "Show me"}, {"role": "assistant", 
                   {"role": "user", "content": "x", "text": "# Moon\n\nIt is **384,400 km** away.", "from": {"id": "h1", "title": "Moon guy", "kind": "helper_done"}},
                   {"role": "assistant", "content": "The moon is far."}]
 chats.save_chat(ch)
-helper = chats.new_chat(H, "rio", "rio", None, "code")
+helper = chats.new_chat(H, "downloads", "Small-4B", None, "code")
 helper.update(title="Helper: Sun guy", helper_of=cid)
 chats.save_chat(helper)
 own_tools.save(own_tools.checked("ask-chatgpt", "Opens ChatGPT with a question", "import json,sys\nprint(json.load(sys.stdin)['question'].upper())", "python", {"question": "what to ask"}, ["SOME_API_KEY"]))

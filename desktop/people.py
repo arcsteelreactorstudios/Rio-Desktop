@@ -187,7 +187,7 @@ def remove(who: str):
 # ===================================================================== models
 def may_use(who: str, provider: dict) -> bool:
     """Models on this PC are for everyone. The online ones cost the admin money, so they are switched on per person."""
-    return not who or provider["id"] in config.IN_RIO or local_server.is_local(provider["base_url"]) or get(who)["online"]
+    return not who or provider["id"] == config.DOWNLOADS_ID or local_server.is_local(provider["base_url"]) or get(who)["online"]
 
 
 def providers(who: str) -> list[dict]:

@@ -18,7 +18,7 @@ _lock = threading.RLock()
 
 
 def here(provider: dict) -> bool:
-    return provider["id"] in config.IN_RIO or local_server.is_local(provider["base_url"])
+    return provider["id"] == config.DOWNLOADS_ID or local_server.is_local(provider["base_url"])
 
 
 def start(text: str, models: list) -> dict:

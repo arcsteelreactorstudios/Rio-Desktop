@@ -40,9 +40,6 @@ def run(notify):
 def _model(notify):
     """Load the model new chats start with, when it runs on this PC."""
     pid = config.default_model()["provider"]
-    if pid == config.RIO_PROVIDER_ID:
-        RUNTIME.start()
-        return
     if pid == config.DOWNLOADS_ID:
         never = threading.Event()
         try:

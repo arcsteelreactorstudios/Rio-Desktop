@@ -56,7 +56,7 @@ class V:
     def __init__(s,n,t): s.name,s.tools=n,[{"name":x} for x in t]
 config.MCP_FILE.write_text(json.dumps({"mcpServers":{"windows-mcp":{"command":"uvx","args":["windows-mcp"]},"pc":{"command":"npx","args":["@x/desktop-commander"]},"kali":{"command":"k"}}}))
 HUB.servers={"windows-mcp":V("windows-mcp",["Click"]),"pc":V("pc",["start_process"]),"kali":V("kali",["scan"])}
-a=chats.new_chat(provider="rio",model="m"); names=lambda c:[t["function"]["name"] for t in tools.schemas_for(c["id"])]
+a=chats.new_chat(provider="downloads",model="m"); names=lambda c:[t["function"]["name"] for t in tools.schemas_for(c["id"])]
 n=names(a); ok("Windows-MCP is left out, others stay","windows-mcp__Click" not in n and "pc__start_process" in n and "kali__scan" in n,n)
 SKY.on(a["id"]); ok("the tools are the same with Sky Wave on",names(a)==n and "desktop_look" in n); 
 c=lambda comp:tools.ToolContext(a["id"],str(H),lambda e:None,computer=comp)

@@ -75,7 +75,7 @@ def docker(*args):
 
 
 KALI._docker, KALI._script, KALI._start_docker = docker, script, lambda: None
-cid = chats.new_chat(str(H), "rio", "rio")["id"]
+cid = chats.new_chat(str(H), "downloads", "Small-4B")["id"]
 events = threading.Event()
 ctx = tools.ToolContext(cid, str(H), print, stopped=events.is_set)
 names = lambda mode="code", c=cid: [t["function"]["name"] for t in tools.schemas_for(c, mode=mode)]
@@ -132,7 +132,7 @@ ok("switched off by the user in Settings: it stays off", "turn_on_kalibridge" no
 config.update(tools_off=[])
 from desktop import people
 who = people.add("Ana", "apple-pie-1")["id"]
-hers = chats.new_chat(str(H), "rio", "rio", owner=who)["id"]
+hers = chats.new_chat(str(H), "downloads", "Small-4B", owner=who)["id"]
 ok("not for other people's accounts", "turn_on_kalibridge" not in names(c=hers) and tools.run(tools.ToolContext(hers, str(H), print), "turn_on_kalibridge", {})[1])
 HUB.close()
 print("FAILED" if bad else "ALL PASS", bad, flush=True)

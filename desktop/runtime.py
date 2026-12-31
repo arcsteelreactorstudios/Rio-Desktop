@@ -61,7 +61,6 @@ def _die_with_app(proc: subprocess.Popen):
 
 
 _JOB = None
-FIRST_ROOM = 32768                            # tokens of context RioFlow starts with
 SETTLE = 6                                    # seconds a graphics card gets between letting go of one model and loading the next
 QUIET = 60                                    # seconds without a reply before a full-screen app gets the graphics card
 QUIETLY = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)   # the PC stays usable
@@ -77,14 +76,13 @@ def _free_port(preferred: int = 8095) -> int:
 
 class Runtime:
     def __init__(self):
-        self.model = "rio"                # what it holds or loads next: Rio 9B, or a downloaded model (desktop/catalogue.py)
-        self.status = {"state": "idle", "message": "", "progress": None, "device": None, "model": "rio"}
+        self.model = ""                   # the downloaded model it holds or loads next (desktop/catalogue.py)
+        self.status = {"state": "idle", "message": "", "progress": None, "device": None, "model": ""}
         self.url = ""                     # OpenAI-compatible base, e.g. http://127.0.0.1:8095/v1
         self.proc: subprocess.Popen | None = None
         self._thread: threading.Thread | None = None
         self.gpu_failed = False           # the graphics card crashed under RioFlow: use the CPU until the user retries
         self._turn = threading.Lock()
-        self.room = FIRST_ROOM            # RioFlow's context size now, or at its next start
         self.on_gpu = False               # what is loaded uses the graphics card
         self._released = 0.0              # when the graphics card last let go of a model
         self._answered = 0.0              # when the last reply ended
@@ -93,8 +91,6 @@ class Runtime:
     def start(self):
         if self._thread and self._thread.is_alive():
             return
-        if self.status["state"] == "idle" and self._other():
-            return                                            # the next message says why, see ensure()
         self._thread = threading.Thread(target=self._bring_up, daemon=True)
         self._thread.start()
 
@@ -104,54 +100,30 @@ class Runtime:
     def holds(self, model: str) -> bool:
         return self.model == model and self.ready()
 
-    def _other(self) -> str:
-        """Another model server that is running, when this one would share the graphics card with it."""
-        attached = self.model == "rio" and (config.ATTACH or config.load()["rio_server_url"])
-        return "" if attached or (self.model == "rio" and self._wanted_device() == "cpu") else local_server.on_this_pc()
-
-    def room_for(self, need: int) -> int:
-        """The context size for this many tokens: doubled from the first size until they fit, up to the limit."""
-        most, room = config.load()["rio_context"] or config.RIO_CONTEXT, FIRST_ROOM
-        while room < min(need, most):
-            room *= 2
-        return min(room, most)
-
-    def too_small(self, need: int) -> bool:
-        """RioFlow is loaded with less context than this takes, and can have more."""
-        return self.model == "rio" and self.ready() and self.proc is not None and self.room < self.room_for(need)
-
-    def ensure(self, cancelled: threading.Event, model: str = "rio", need: int = 0):
+    def ensure(self, cancelled: threading.Event, model: str):
         """Load this model if it isn't loaded yet, in place of the one that is, and wait until it can answer.
-        need: tokens this reply takes, for RioFlow's growing context. Only within turn(): nothing else is being answered then."""
-        if model != "rio":
-            catalogue.path(model)                             # not here yet: say so before another model has to go
-        if self.model == model and self.too_small(need):
-            self.stop()
-            self._set("idle")
+        Only within turn(): nothing else is being answered then."""
+        catalogue.path(model)                                 # not here yet: say so before another model has to go
         if self.model != model:
             while self.status["state"] == "starting" and not cancelled.wait(0.2):
                 pass
             if cancelled.is_set():
                 return
             if self.status["state"] in ("downloading", "installing", "verifying"):
-                raise RuntimeError(f"{self._name()} is still being set up. Try again when that is done.")
+                raise RuntimeError(f"{self.model} is still being set up. Try again when that is done.")
             self.stop()
             self.model, self.gpu_failed = model, False
             self._set("idle", model=model, device=None)
         if self.status["state"] == "idle":
-            if other := self._other():
+            if other := local_server.on_this_pc():
                 raise RuntimeError(f"{other} is running and uses this PC's graphics card. Two models at once can crash the PC, "
                                    f"so close {other} first, then press Try again.")
             if self._thread:
                 self._thread.join(15)
-            self.room = self.room_for(need)
-            self._set("starting", f"Starting {self._name()}...")
+            self._set("starting", f"Starting {self.model}...")
             self.start()
         while self.status["state"] == "starting" and not cancelled.wait(0.2):
             pass
-
-    def _name(self) -> str:
-        return "Rio 9B" if self.model == "rio" else self.model
 
     def restart(self):
         """The user's Retry, or a changed setting. Lets a start in progress finish stopping first."""
@@ -160,9 +132,7 @@ class Runtime:
         if self._thread:
             self._thread.join(15)
         if not (self._thread and self._thread.is_alive()):    # else it is downloading: it carries on
-            self._set("idle")
-            if self.model == "rio":                           # a downloaded model loads with the next message, see ensure()
-                self.start()
+            self._set("idle")                                 # it loads with the next message, see ensure()
 
     @contextmanager
     def turn(self, cancelled: threading.Event):
@@ -215,11 +185,11 @@ class Runtime:
     def unload(self):
         """Take the model in RioFlow's engine out of memory, so another one can use the graphics card. The next message loads it."""
         if self.status["state"] in ("starting", "downloading"):
-            raise ValueError(f"{self._name()} is still getting ready. Try again in a moment.")
+            raise ValueError(f"{self.model} is still getting ready. Try again in a moment.")
         if not self.proc:
             return
         if not self._turn.acquire(blocking=False):
-            raise ValueError(f"{'Rio 9B' if self.model == 'rio' else self.model} is answering right now. Wait for it to finish or stop it first.")
+            raise ValueError(f"{self.model} is answering right now. Wait for it to finish or stop it first.")
         try:
             self.stop()
             self._set("idle")
@@ -235,10 +205,10 @@ class Runtime:
         self._let_go()
         if on_gpu:
             self.gpu_failed = True
-            self._set("starting", f"{self._name()} crashed on the graphics card. Restarting on the CPU...")
+            self._set("starting", f"{self.model} crashed on the graphics card. Restarting on the CPU...")
             self._bring_up()
         else:
-            self._set("error", f"{self._name()} stopped unexpectedly")
+            self._set("error", f"{self.model} stopped unexpectedly")
 
     # ------------------------------------------------------------- steps
     def _set(self, state, message="", progress=None, **extra):
@@ -246,16 +216,8 @@ class Runtime:
 
     def _bring_up(self):
         try:
-            override = (config.ATTACH or config.load()["rio_server_url"]).rstrip("/")
-            if override and self.model == "rio":                                    # an already running server (e.g. for development)
-                self._set("starting", "Connecting to RioFlow's server...")
-                self._wait_healthy(override, None)
-                self.url = override + "/v1"
-                self._set("ready", "RioFlow is running", device="external server")
-                return
             server = self._ensure_llama()
-            model = self._rio_file() if self.model == "rio" else catalogue.path(self.model)
-            self._launch(server, model)
+            self._launch(server, catalogue.path(self.model))
         except Exception as exc:                            # shown in the UI with a Retry button
             self.stop()
             self._set("error", f"{type(exc).__name__}: {exc}")
@@ -336,14 +298,6 @@ class Runtime:
         part.replace(dest)                                    # only a complete install gets the real name
         return dest / exe.relative_to(part)
 
-    @staticmethod
-    def _rio_file() -> Path:
-        chosen = Path(config.load()["rio_model_path"])
-        for file in (config.RIO_FILE, chosen):
-            if file.suffix.lower() == ".gguf" and file.is_file():
-                return file
-        raise RuntimeError("Rio 9B no longer comes with the app. Pick another model under the message box, or find it under Models: search for Rio-9B.")
-
     def _download(self, url: str, dest: Path, label: str):
         with requests.get(url, stream=True, timeout=60) as r:
             if r.status_code == 404:
@@ -395,26 +349,7 @@ class Runtime:
         m = MS(); m.len = ctypes.sizeof(MS)
         return ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)) and m.avail >> 20
 
-    def args(self, exe: Path, model: Path, port: int, mtp: bool = True) -> list[str]:
-        """The fastest settings for this PC, with as much context as the chat needs now."""
-        dev, free = self._pick_device(exe)
-        ctx = self.room = min(self.room, config.load()["rio_context"] or config.RIO_CONTEXT)
-        # 256K of KV cache is ~3.5 GB at q8_0; on a PC short of memory use q4_0 (half) rather than a smaller window
-        need = model.stat().st_size / 2**20 + ctx * 14 / 1024 + 1500
-        kv = "q8_0" if self._free_ram_mib() + free >= need else "q4_0"
-        args = [str(exe), "-m", str(model), "--port", str(port), "--host", "127.0.0.1", "--alias", "rio",
-                "-c", str(ctx), "-np", "1",                    # one request at a time, see turn()
-                "-fa", "on", "-ctk", kv, "-ctv", kv,
-                "--jinja", "--reasoning", "off", "--chat-template-file", str(config.RIO_TEMPLATE)]
-        if dev:
-            args += ["-dev", dev, "--fit", "on"]               # as many layers on the GPU as fit, the rest on the CPU
-        else:
-            args += ["--device", "none", "-ngl", "0"]
-        if mtp:                                               # RioFlow's built-in draft head: ~2x faster replies
-            args += ["--spec-type", "draft-mtp"]
-        return args
-
-    def downloaded_args(self, exe: Path, model: Path, port: int) -> list[str]:
+    def args(self, exe: Path, model: Path, port: int) -> list[str]:
         """A model from the catalogue: its own chat template and llama.cpp's own choices, which fit every kind."""
         dev, _ = self._pick_device(exe)
         return [str(exe), "-m", str(model), "--port", str(port), "--host", "127.0.0.1", "--alias", self.model,
@@ -422,31 +357,28 @@ class Runtime:
                 *(["-dev", dev, "--fit", "on"] if dev else ["--device", "none", "-ngl", "0"])]
 
     def _launch(self, exe: Path, model: Path):
-        self._set("starting", f"Starting {self._name()}...")
+        self._set("starting", f"Starting {self.model}...")
         if 0 < self._free_ram_mib() < 1500:
             raise RuntimeError("this PC has almost no memory left. Close some programs, then press Retry.")
-        for mtp in (True, False) if self.model == "rio" else (False,):                             # a model without a draft head runs without it
-            rest = self._released + SETTLE - time.monotonic()
-            if self._released and rest > 0:                   # loading straight after another model can hang the driver
-                time.sleep(rest)
-            port = _free_port()
-            args = self.args(exe, model, port, mtp) if self.model == "rio" else self.downloaded_args(exe, model, port)
-            log = open(config.HOME / "rio-server.log", "w", encoding="utf-8", errors="replace")
-            self.proc = subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT, env=self._env(), creationflags=QUIETLY)
-            self.on_gpu = "-dev" in args
-            _die_with_app(self.proc)
-            base = f"http://127.0.0.1:{port}"
-            try:
-                self._wait_healthy(base, self.proc)
-                break
-            except RuntimeError:
-                self._let_go()
-                if not mtp or self.proc is None:              # no fallback left, or stopped while loading
-                    raise
+        rest = self._released + SETTLE - time.monotonic()
+        if self._released and rest > 0:                       # loading straight after another model can hang the driver
+            time.sleep(rest)
+        port = _free_port()
+        args = self.args(exe, model, port)
+        log = open(config.HOME / "rio-server.log", "w", encoding="utf-8", errors="replace")
+        self.proc = subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT, env=self._env(), creationflags=QUIETLY)
+        self.on_gpu = "-dev" in args
+        _die_with_app(self.proc)
+        base = f"http://127.0.0.1:{port}"
+        try:
+            self._wait_healthy(base, self.proc)
+        except RuntimeError:
+            self._let_go()
+            raise
         self.url = base + "/v1"
-        self.status["settings"] = " ".join(a for a in args[args.index("-c"):] if not a.endswith(".jinja"))
+        self.status["settings"] = " ".join(args[args.index("-c"):])
         threading.Thread(target=self._watch, args=(self.proc, "-dev" in args), daemon=True).start()
-        self._set("ready", f"{self._name()} is running",
+        self._set("ready", f"{self.model} is running",
                   device=f"{self.status.get('device') or 'CPU'} · {self.status.get('engine', 'Vulkan')}")
 
     def _wait_healthy(self, base: str, proc, timeout: float = 600):

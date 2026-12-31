@@ -13,7 +13,6 @@ LLAMA = ROOT / "tools" / "llama-b13544"          # the Vulkan build: any GPU, an
 datas = [
     (str(ROOT / "desktop" / "web"), "desktop/web"),
     (str(ROOT / "kalibridge"), "kalibridge"),                          # the optional Kali add-on, unchanged
-    (str(ROOT / "data" / "rio_template_qwen35.jinja"), "data"),
     (str(ROOT / "packaging" / "Output" / "Rio.apk"), "phone"),      # built by packaging/android/build.py
     # llama-server and the DLLs it loads (not the other llama.cpp tools); CUDA builds download on first run
     *[(str(p), "llama") for p in LLAMA.iterdir()

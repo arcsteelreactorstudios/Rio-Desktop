@@ -34,7 +34,7 @@ def ok(name, cond, extra=""):
 
 config.update(introduction="done", permission_mode="auto", learn=False)
 c = TestClient(server.app, base_url="http://127.0.0.1", headers={"x-rio-token": server.TOKEN})
-cid = chats.new_chat(None, "rio", "rio", None, "code")["id"]
+cid = chats.new_chat(None, "downloads", "Small-4B", None, "code")["id"]
 ctx = tools.ToolContext(cid, str(H), lambda e: None)
 use = lambda name, **a: json.loads(tools.run(ctx, name, a)[0])
 offered = lambda: [t["function"]["name"] for t in tools.schemas_for(cid, False, "code")]
@@ -151,7 +151,7 @@ def fake(provider, model, system, messages, tools_, cancel, effort="medium"):
 
 providers.stream_turn = fake
 p = config.add_provider("custom", "https://example.invalid/v1", "k", "Online", ["big"])["id"]
-ok("only an online model", c.patch("/api/settings", json={"expert_model": {"provider": "rio", "model": "rio"}}).status_code == 400 and "ask_model" not in offered())
+ok("only an online model", c.patch("/api/settings", json={"expert_model": {"provider": "downloads", "model": "Small-4B"}}).status_code == 400 and "ask_model" not in offered())
 c.patch("/api/settings", json={"expert_model": {"provider": p, "model": "big"}})
 r = use("ask_model", question="What is 6 times 7?")
 ok("it gets only the question", "ask_model" in offered() and r["answer"] == "42" and asked == [(p, "big", [{"role": "user", "content": "What is 6 times 7?"}], [])], (r, asked))

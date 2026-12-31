@@ -133,7 +133,7 @@ def _ready(p: dict) -> bool:
     """Only a model that can answer now: the meeting never loads one or holds up a chat that is working."""
     if any(not run.done for run in list(engine.RUNS.values())):
         return False
-    if p["id"] in config.IN_RIO:
+    if p["id"] == config.DOWNLOADS_ID:
         return RUNTIME.holds(config.default_model()["model"])
     return not local_server.is_local(p["base_url"]) or (local_server.status(p) or {}).get("state") == "running"
 

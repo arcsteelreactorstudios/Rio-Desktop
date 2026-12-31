@@ -4,7 +4,7 @@
 function pictureCard() {
   const key = el("input", { type: "password", autocomplete: "off", "aria-label": "Pollinations key", placeholder: S.state.pictures ? "saved. Type here to replace it" : "sk_…" });
   const save = async value => { try { await api("/pictures/key", { method: "POST", body: { key: value } }); await refreshState(); toast(value ? "Key saved" : "Key removed"); openSettings("mcp"); } catch (e) { toast(e.message, true); } };
-  return [el("h3", { style: "margin:20px 0 8px;font-size:14px" }, "Making pictures"),
+  return [el("h3", {}, "Making pictures"),
     el("div", { class: "field line", style: "margin:0" }, key, el("button", { class: "btn", style: "flex:none", onclick: () => key.value.trim() && save(key.value.trim()) }, "Save key"),
       S.state.pictures ? el("button", { class: "btn", style: "flex:none", onclick: () => save("") }, "Remove") : null),
     el("div", { class: "muted", style: "font-size:12.5px;margin-top:6px" }, "With your own key from enter.pollinations.ai, RioFlow can make pictures in a chat. Only the description of the picture is sent there.")];
@@ -27,6 +27,6 @@ function smartHomeCards() {
     find.disabled = false; find.textContent = "Find devices";
   } }, "Find devices");
   run("/smart", "GET");
-  return [el("h3", { style: "margin:20px 0 8px;font-size:14px" }, "Smart home"), box, el("div", { class: "field line", style: "margin:8px 0 0" }, address, find),
+  return [el("h3", {}, "Smart home"), box, el("div", { class: "field line", style: "margin:8px 0 0" }, address, find),
     el("div", { class: "muted", style: "font-size:12.5px;margin-top:6px" }, "WLED, Shelly, Tasmota, Philips Hue, Roku and Home Assistant in your own network. RioFlow can only use the ones you connect.")];
 }

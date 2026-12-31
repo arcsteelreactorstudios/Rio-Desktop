@@ -186,7 +186,7 @@ def ready(plan: dict, now: float) -> list[dict]:
 # ===================================================================== models
 def _on_this_pc(pick: dict) -> bool:
     p = config.get_provider(pick["provider"])
-    return p["id"] in config.IN_RIO or local_server.is_local(p["base_url"])
+    return p["id"] == config.DOWNLOADS_ID or local_server.is_local(p["base_url"])
 
 
 def _pick(pick, instead: dict) -> dict:
@@ -754,7 +754,7 @@ def _take(file: Path):
 def begin():
     """Go on with what was at work, and look for plans from the command line."""
     global _started
-    if _started or config.ATTACH:
+    if _started:
         return
     _started = True
     after_restart()
