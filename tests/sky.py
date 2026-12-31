@@ -1,6 +1,7 @@
 """Sky Wave on windows this test makes itself: speed, diffs, pictures, dialogs, the replaced servers"""
 import sys,os,time,json,subprocess,tempfile,pathlib
 H=pathlib.Path(sys.argv[1]).resolve(); os.environ["RIO_HOME"]=str(H); sys.path.insert(0,".")
+import ctypes; ctypes.windll.kernel32.WaitForSingleObject(ctypes.c_void_p(ctypes.windll.kernel32.CreateMutexW(None,0,"RioTestMouse")),90000)   # one test at a time has the mouse
 PS=r'''
 Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()

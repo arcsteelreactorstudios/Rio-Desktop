@@ -27,6 +27,7 @@ except Exception:
 
 import uiautomation as auto
 
+from desktop import words
 from desktop.screen import Screen, screen_of, screens
 
 OWN_PIDS = {os.getpid()}                     # RioFlow itself; on a laptop, also the Companion window
@@ -68,6 +69,24 @@ def _type_unicode(text: str):
                 inp.ki = _KI(0, code, flags, 0, 0)
                 ctypes.windll.user32.SendInput(1, ctypes.byref(inp), ctypes.sizeof(inp))
         time.sleep(0.004)
+
+
+def _plain(text: str) -> str:
+    """A name as it is compared: "&Copy..." and "the Copy button" are both "copy"."""
+    text = re.sub(r"[^\w\s/:+#%-]", " ", (text or "").lower().replace("&", ""))
+    text = re.sub(r"^\s*the\s+|\s+(button|tab|menu|menu item|icon|field|link|item|option|checkbox|box)\s*$", " ", text)
+    return " ".join(text.split())
+
+
+ALIKE = str.maketrans("il|o", "1110")            # Windows' reader takes OK for 0K
+
+
+def _fits(name: str, said: str) -> int:
+    """How well what a control says fits the name the model gave: 2 the same, 1 it holds it as whole words, 0 no."""
+    name, said = _plain(name), _plain(said)
+    if not name or not said:
+        return 0
+    return 2 if name == said else int(f" {name} " in f" {said} ")
 
 
 class SkyWave:
@@ -222,7 +241,7 @@ class SkyWave:
         more = [] if whole else ["...(more elements not listed; scroll or target a smaller window)"]
         out = {**self._where(win), "elements": lines + more}
         if len(self.refs) < 4:
-            out["note"] = "This app shows few of its controls here. desktop_look gives you a picture of the window to click on."
+            out["note"] = "This app shows few of its controls here. desktop_look gives you a picture of the window; desktop_click with the name of a thing finds its words on the screen."
         return out
 
     def snapshot(self, window: str | None = None, max_elements: int = 150) -> dict:
@@ -236,18 +255,22 @@ class SkyWave:
             self.again = False
             return {**out, "other_windows": [w for w in self.list_windows() if w.split(" (")[0] != win.Name][:15]}
 
+    @staticmethod
+    def _area(win) -> tuple[int, int, int, int]:
+        """The part of the window that is on a screen."""
+        r, every = win.BoundingRectangle, screens()
+        left, top = max(r.left, min(s[0] for s in every)), max(r.top, min(s[1] for s in every))
+        right, bottom = min(r.right, max(s[0] + s[2] for s in every)), min(r.bottom, max(s[1] + s[3] for s in every))
+        if right - left < 20 or bottom - top < 20:
+            raise RuntimeError("that window isn't on any screen")
+        return left, top, right - left, bottom - top
+
     def look(self, window: str | None = None) -> dict:
         """A picture of the window, for apps that don't tell Windows what is in them."""
         with self.lock:
             win = self._target(window)
             self._activate(win)
-            r = win.BoundingRectangle
-            every = screens()
-            left, top = max(r.left, min(s[0] for s in every)), max(r.top, min(s[1] for s in every))
-            right, bottom = min(r.right, max(s[0] + s[2] for s in every)), min(r.bottom, max(s[1] + s[3] for s in every))
-            if right - left < 20 or bottom - top < 20:
-                raise RuntimeError("that window isn't on any screen")
-            area = left, top, right - left, bottom - top
+            area = self._area(win)
             with Screen(1280, area) as screen:
                 screen.shoot()
                 mark = hashlib.sha256(ctypes.string_at(screen.parts[1][3], screen.w * screen.h * 4)).digest()
@@ -257,12 +280,13 @@ class SkyWave:
             if same:
                 return {**self._where(win), "unchanged": "The window looks exactly as in your last picture. Don't look again: do the next step."}
             return {"file": "window.jpg", "data": base64.b64encode(data).decode(), **self._where(win),
-                    "note": "You can see the window now. To click something on it, call desktop_click with px and py: how far it is from the left and the top "
-                            "of this picture, each from 0 to 1000."}
+                    "note": "You can see the window now. To click something on it, call desktop_click with name, the words on it, and px and py: how far it is from the left "
+                            "and the top of this picture, each from 0 to 1000."}
 
     def _after(self, win, before: set[int], result: dict) -> dict:
         """What an action changed goes with its result, so that the model needn't look again."""
         self.again = False
+        result = {k: v for k, v in result.items() if v is not None}
         for new in [w for w in self._windows() if w.NativeWindowHandle not in before][:1]:
             try:
                 own = new.ProcessId == win.ProcessId
@@ -296,10 +320,123 @@ class SkyWave:
             raise ValueError(f"[{ref}] is not in the last snapshot; call desktop_snapshot again")
         return ctl
 
-    def click(self, ref=None, x=None, y=None, button: str = "left", double: bool = False, px=None, py=None) -> dict:
+    @staticmethod
+    def _says(ctl) -> str:
+        return f"{ctl.ControlTypeName.replace('Control', '').lower()} \"{(ctl.Name or ctl.AutomationId or '').strip()[:80]}\""
+
+    def _written(self, win) -> list[list[tuple[str, int, int, int, int]]]:
+        """The lines of words in the window, with their places on the screen."""
+        area = self._area(win)
+        with Screen(area[2], area) as screen:
+            screen.shoot()
+            found = words.read(screen.picture())
+        return [[(w, x + area[0], y + area[1], wide, high) for w, x, y, wide, high in line] for line in found]
+
+    @staticmethod
+    def _places(lines, name: str) -> list[tuple[int, int, str]]:
+        """Where these words stand: the middle of each place, and the line they are in."""
+        want, out = _plain(name).translate(ALIKE).split(), []
+        for line in lines:
+            said = [(p, w) for w in line for p in [_plain(w[0].replace("|", "l")).translate(ALIKE)] if p]
+            for i in range(len(said) - len(want) + 1 if want else 0):
+                part = said[i:i + len(want)]
+                if [p for p, _ in part] == want:
+                    left, right = part[0][1][1], part[-1][1][1] + part[-1][1][3]
+                    top, bottom = min(w[2] for _, w in part), max(w[2] + w[4] for _, w in part)
+                    out.append(((left + right) // 2, (top + bottom) // 2, " ".join(w[0] for w in line)[:80]))
+        return out
+
+    @staticmethod
+    def _near(lines, x: int, y: int) -> str:
+        """The words at this place."""
+        close = [(abs(top + high / 2 - y) + max(left - x, x - left - wide, 0), n, i) for n, line in enumerate(lines)
+                 for i, (_, left, top, wide, high) in enumerate(line) if left - 12 <= x <= left + wide + 12 and top - 8 <= y <= top + high + 8]
+        if not close:
+            return ""
+        _, n, i = min(close)
+        return " ".join(w[0] for w in lines[n][max(0, i - 1):i + 2])
+
+    def _listed(self, name: str) -> list[int]:
+        """The numbers of the controls with this name, the best fitting ones only."""
+        fit = {}
+        for n, ctl in self.refs.items():
+            try:
+                if ctl.ControlTypeName not in ("DocumentControl", "ToolBarControl", "MenuBarControl") and (f := _fits(name, ctl.Name)):
+                    fit[n] = f
+            except Exception:
+                continue
+        return [n for n, f in fit.items() if f == max(fit.values())]
+
+    @staticmethod
+    def _covering(win, x: int, y: int) -> str:
+        """The title of a window of another program that lies over the target at this place."""
+        u32 = ctypes.WinDLL("user32")
+        u32.WindowFromPoint.argtypes, u32.WindowFromPoint.restype = [wintypes.POINT], wintypes.HWND
+        u32.GetAncestor.argtypes, u32.GetAncestor.restype = [wintypes.HWND, wintypes.UINT], wintypes.HWND
+        top = u32.GetAncestor(u32.WindowFromPoint(wintypes.POINT(x, y)), 2)          # GA_ROOT
+        if not top or top == win.NativeWindowHandle:
+            return ""
+        pid, title = wintypes.DWORD(), ctypes.create_unicode_buffer(200)
+        u32.GetWindowThreadProcessId(wintypes.HWND(top), ctypes.byref(pid))
+        if pid.value == win.ProcessId or pid.value in OWN_PIDS:                      # its own menu or list; the Companion's bar makes way
+            return ""
+        u32.GetWindowTextW(wintypes.HWND(top), title, 200)
+        return title.value or "a window without a title"
+
+    def _refuse(self, why: str, name: str, lines=None) -> dict:
+        """Nothing is pressed: the model is told what is there and where the thing it named is."""
+        here = [f"[{n}] {self._says(self.refs[n])}" for n in self._listed(name)[:8]]
+        if not here and lines and self.looked:
+            (left, top, width, height), _ = self.looked
+            here = [f"px {round((x - left) * 1000 / width)}, py {round((y - top) * 1000 / height)}: in the line \"{line}\"" for x, y, line in self._places(lines, name)[:8]]
+        return {"pressed": "nothing", "why": why, f"where it says {name}": here or "nowhere in this window: it may be in a menu or tab that is closed, or further down"}
+
+    def _aim(self, win, name: str, ref, x, y):
+        """What to press, checked against the name the model gave: (number or None, x, y, what it says) or a refusal."""
+        if ref is not None:
+            said = self._ctl(ref).Name
+            if name and said and not _fits(name, said) and not _fits(said, name):
+                return self._refuse(f"[{ref}] is {self._says(self._ctl(ref))}, not {name}", name)
+            return int(ref), None, None, self._says(self._ctl(ref))
+        if name and len(found := self._listed(name)) == 1:                    # the window itself knows it: surer than any place
+            return found[0], None, None, self._says(self._ctl(found[0]))
+        lines = self._written(win)
+        if not name:
+            return None, x, y, self._near(lines, x, y) or None
+        places = self._places(lines, name)
+        if x is None:
+            if len(places) == 1 and not found:
+                return None, places[0][0], places[0][1], name
+            self.looked = self.looked if self.looked and self.looked[0] == self._area(win) else (self._area(win), b"")
+            many = max(len(places), len(found))
+            return self._refuse(f"{many} things say {name}: say which one" if many else f"nothing here says {name}", name, lines)
+        if places:                                                            # the one nearest to where the model pointed
+            px, py, line = min(places, key=lambda p: (p[0] - x) ** 2 + (p[1] - y) ** 2)
+            far = [p for p in places if (p[0] - x) ** 2 + (p[1] - y) ** 2 < 4 * ((px - x) ** 2 + (py - y) ** 2)]
+            if len(far) > 1 and abs(px - x) + abs(py - y) > 60:
+                return self._refuse(f"{len(places)} places say {name}, and that place is not clearly one of them", name, lines)
+            return None, px, py, f"{name} (in the line \"{line}\")"
+        if there := self._near(lines, x, y):
+            return self._refuse(f"at that place it says \"{there}\", not {name}", name, lines)
+        return None, x, y, "a place without words: check that it was the right one"
+
+    def click(self, ref=None, x=None, y=None, button: str = "left", double: bool = False, px=None, py=None, name: str = "") -> dict:
         with self.lock:
             win, before = self._target(), self._open()
             self._activate(win)
+            if ref is None and px is not None and py is not None:
+                if not self.looked:
+                    raise ValueError("px and py are places on the picture of desktop_look: call that first")
+                (left, top, width, height), _ = self.looked
+                if self._area(win) != (left, top, width, height):
+                    raise ValueError("the window moved or changed size since the last picture: call desktop_look again")
+                x, y = (int(at + min(max(float(p), 0), 999) * size / 1000) for at, p, size in ((left, px, width), (top, py, height)))
+            if ref is None and not name and (x is None or y is None):
+                raise ValueError("give name (what it says on the thing to press), with ref (from desktop_snapshot) or px and py (on the picture of desktop_look)")
+            aim = self._aim(win, name, ref, x if x is None else int(x), y if y is None else int(y))
+            if isinstance(aim, dict):
+                return aim
+            ref, x, y, said = aim
             if ref is not None:
                 ctl = self._ctl(ref)
                 if button == "left" and not double:
@@ -309,18 +446,12 @@ class SkyWave:
                         pass
                     else:
                         time.sleep(0.6)
-                        return self._after(win, before, {"clicked": f"[{ref}]"})
+                        return self._after(win, before, {"pressed": f"[{ref}] {said}"})
                 r = ctl.BoundingRectangle
                 x, y = (r.left + r.right) // 2, (r.top + r.bottom) // 2
-            elif px is not None and py is not None:
-                if not self.looked:
-                    raise ValueError("px and py are places on the picture of desktop_look: call that first")
-                (left, top, width, height), _ = self.looked
-                x, y = (at + min(max(float(p), 0), 999) * size / 1000 for at, p, size in ((left, px, width), (top, py, height)))
-            if x is None or y is None:
-                raise ValueError("give ref (from desktop_snapshot), px and py (on the picture of desktop_look) or x and y screen pixels")
-            x, y = int(x), int(y)
             self.make_way(x, y)
+            if over := self._covering(win, x, y):
+                return {"pressed": "nothing", "why": f"another window lies over that place: {over}. Move or close it, or ask the user to."}
             if button == "right":
                 auto.RightClick(x, y)
             elif double:
@@ -328,7 +459,7 @@ class SkyWave:
                 auto.Click(x, y, waitTime=0.3)
             else:
                 auto.Click(x, y, waitTime=0.6)
-            return self._after(win, before, {"clicked": f"({x}, {y})", "button": button, "double": bool(double)})
+            return self._after(win, before, {"pressed": f"[{ref}] {said}" if ref is not None else said, "at": f"({x}, {y})", "button": button, "double": bool(double) or None})
 
     def type_text(self, text: str, ref=None, clear: bool = False, enter: bool = False) -> dict:
         with self.lock:

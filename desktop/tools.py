@@ -573,8 +573,8 @@ def t_d_look(ctx, window=None):
     return {"picture": chats.save_picture(ctx.chat_id, "data:image/jpeg;base64," + out.pop("data")), **out}
 
 
-def t_d_click(ctx, ref=None, x=None, y=None, button="left", double=False, px=None, py=None):
-    return _sky(ctx, SKY.click, ref, x, y, button, double, px, py)
+def t_d_click(ctx, ref=None, x=None, y=None, button="left", double=False, px=None, py=None, name=""):
+    return _sky(ctx, SKY.click, ref, x, y, button, double, px, py, name)
 
 
 def t_d_type(ctx, text, ref=None, clear=False, enter=False):
@@ -896,8 +896,8 @@ SKY_TOOLS = {
                              "switch target. It reads windows on every screen.", {"window": S}), t_d_snap),
     "desktop_look": (_fn("desktop_look", "See the target window as a picture. Slow: only when desktop_snapshot doesn't show what you need, "
                          "for example in an app that draws its own buttons.", {"window": S}), t_d_look),
-    "desktop_click": (_fn("desktop_click", "Click a control by number from the latest desktop_snapshot, or a place on the latest "
-                          "desktop_look picture: px and py, each 0 to 1000 from its left and top. x and y are screen pixels. The result says what changed.", {"ref": REF, "px": I, "py": I, "x": I, "y": I,
+    "desktop_click": (_fn("desktop_click", "Press something. Always give name: the words on it, exactly as the screen shows them (Copy, November). Add ref, its number from the latest desktop_snapshot, or its place on the latest "
+                          "desktop_look picture: px and py, each 0 to 1000 from its left and top. x and y are screen pixels. When something else is there, nothing is pressed and you are told where the name is. The result says what was pressed and what changed.", {"name": S, "ref": REF, "px": I, "py": I, "x": I, "y": I,
                                           "button": {"type": "string", "enum": ["left", "right"]}, "double": B}),
                       t_d_click),
     "desktop_type": (_fn("desktop_type", "Type text into the focused control, or into control `ref`. clear empties it "

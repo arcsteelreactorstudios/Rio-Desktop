@@ -132,7 +132,9 @@ def use(ctx, tool: str, args: dict):
     try:
         out = call(ctx.computer, tool, args, ctx.cwd, ctx.chat_id, ctx.stopped)
     except RuntimeError as exc:
-        if "KeyError" in str(exc) and tool == "desktop_look" or "bad arguments" in str(exc) and "px" in args:
+        if "bad arguments" in str(exc) and "name" in args and len(args) > 1:            # Companion before 1.5.1 can't check names
+            return use(ctx, tool, {k: v for k, v in args.items() if k != "name"})
+        if "KeyError" in str(exc) and tool == "desktop_look" or "bad arguments" in str(exc) and ("px" in args or "name" in args):
             raise RuntimeError(f"RioFlow Companion on {name(ctx.computer)} is too old for pictures of windows. Tell the user to update it.") from None
         raise
     if isinstance(out, dict) and "file" in out and "data" in out:          # a picture or document: this PC knows how to read it

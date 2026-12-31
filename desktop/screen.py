@@ -96,8 +96,12 @@ class Screen:
         self.first = False
         return changed
 
-    def jpeg(self, quality: int) -> bytes:
+    def picture(self) -> Image.Image:
+        """It shares the memory of this Screen: use it before that closes."""
         pixels = (ctypes.c_char * (self.w * self.h * 4)).from_address(self.parts[1][3])
+        return Image.frombuffer("RGB", (self.w, self.h), pixels, "raw", "BGRX", 0, 1)
+
+    def jpeg(self, quality: int) -> bytes:
         buf = io.BytesIO()
-        Image.frombuffer("RGB", (self.w, self.h), pixels, "raw", "BGRX", 0, 1).save(buf, "JPEG", quality=quality)
+        self.picture().save(buf, "JPEG", quality=quality)
         return buf.getvalue()

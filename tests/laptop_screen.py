@@ -20,7 +20,7 @@ for d in (H / "pc", FAR / "work"):
 import uvicorn
 from playwright.sync_api import sync_playwright
 
-from desktop import automations, chats, config, devices, engine, hands, laptops, people, phone, providers, server
+from desktop import automations, chats, config, devices, engine, hands, laptops, people, phone, providers, server, titles
 from desktop.remote import REMOTE
 
 plan, bad = [], 0
@@ -38,7 +38,7 @@ def until(f, s=20):
 
 def fake(provider, model, system, messages, tools_, cancel, effort="medium"):
     yield "ok"
-    if plan and tools_:                                         # not the call that names a chat
+    if plan and tools_ and titles.ASK[:20] not in str(messages[-1]["content"]):                                         # not the call that names a chat
         name, args = plan.pop(0)
         return {"role": "assistant", "content": "", "tool_calls": [{"id": f"c{time.time()}", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}]}
     return {"role": "assistant", "content": "ok"}
