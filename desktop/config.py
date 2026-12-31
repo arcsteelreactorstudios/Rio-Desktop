@@ -17,7 +17,7 @@ from pathlib import Path
 import keyring
 
 PROJECT = Path(__file__).resolve().parent.parent
-VERSION = "1.0.41"                 # also in packaging/rio.iss
+VERSION = "1.0.43"                 # also in packaging/rio.iss
 FROZEN = getattr(sys, "frozen", False)
 # files shipped with the app (web UI, chat template): next to the code, or in PyInstaller's bundle folder
 BUNDLE = Path(getattr(sys, "_MEIPASS", PROJECT))
@@ -84,12 +84,13 @@ DEFAULTS = {
     "always_ask": [],            # asked about even in Auto-approve: "commands", "connected" (MCP tools)
     "connected_tools": True,     # whether the assistant may use MCP tools at all
     "effort": "medium",          # default effort for new chats: low, medium, high, extra or max
-    "mode": "chat",              # the mode the app opens in: the one open when it last closed (chat or code)
+    "one_kind": False,           # chats from when there was a Chat mode were made ordinary ones (chats.one_kind)
     "rio_device": "auto",        # where RioFlow runs: auto (fastest this PC has), gpu or cpu
     "rio_model_path": "",        # a Rio 9B GGUF the user already has, used instead of downloading one
     "injection_guard": False,    # prompt-injection protection (desktop/guard.py), switched in Settings > General
     "kalibridge_dir": "",        # a KaliBridge set up outside RioFlow, which RioFlow uses (desktop/kalibridge.py)
     "kalibridge_offer": False,   # KaliBridge was ticked in the installer: open its setup once
+    "auto_update": True,         # new versions are installed when nobody uses RioFlow (desktop/updates.py)
     "start_with_windows": False, # Windows starts RioFlow, in the background (desktop/startup.py)
     "start_model": False,        # and then the default model is loaded
     "start_kalibridge": False,   # and KaliBridge is turned on

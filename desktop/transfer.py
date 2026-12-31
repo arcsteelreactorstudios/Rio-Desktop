@@ -183,7 +183,7 @@ def bring_in(file: Path) -> dict:
                     continue
                 have.add(mark)
                 chat = {"id": uuid.uuid4().hex[:12], "title": c["title"], "titled": "user", "created": c["created"], "updated": c["updated"], "provider": pick["provider"], "model": pick["model"],
-                        "cwd": config.load()["default_cwd"], "messages": c["messages"], "todos": [], "effort": config.load()["effort"], "mode": "chat",
+                        "cwd": config.load()["default_cwd"], "messages": c["messages"], "todos": [], "effort": config.load()["effort"], "mode": "code",
                         "folder": f"From {c['app']}", "came_from": mark}
                 if c["messages"][-1]["role"] == "user":        # it was never answered there; nobody waits for it here
                     chat["messages"].append({"role": "assistant", "content": "(no reply in the export)", "ts": c["messages"][-1]["ts"] + 0.01})

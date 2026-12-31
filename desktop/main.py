@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import uvicorn
 
-from desktop import (automations, catalogue, chats, command_line, config, devices, engine, knowledge, messengers, notices, pc, people, phone, plans, quick, server, share, startup, study,
+from desktop import (automations, catalogue, chats, command_line, config, devices, engine, knowledge, messengers, notices, pc, people, phone, plans, quick, server, share, startup, study, updates,
                      surveillance, tasks, tray)
 from desktop.kalibridge import KALI
 from desktop.mcp import HUB
@@ -122,6 +122,7 @@ def main():
     # else another model was used last or is the default: RioFlow stays out of memory until it gets a message (Runtime.ensure)
     catalogue.after_restart()
     HUB.start_all()
+    chats.one_kind({x.get("chat") for x in [*automations.load(), *tasks.load(), *config.load()["messengers"].values()]})
     automations.after_restart()
     knowledge.after_restart()
     study.after_restart()
@@ -154,11 +155,12 @@ def main():
             api = WindowApi()
             api._window = webview.create_window("RioFlow", url, width=1440, height=920, min_size=(900, 600),
                                                background_color="#1b1c1e", js_api=api, text_select=True,
-                                               hidden=startup.FLAG in sys.argv)
+                                               hidden=startup.FLAG in sys.argv or "--hidden" in sys.argv)
             api._window.events.initialized += lambda: _set_up_page(url.split("#")[0])
             icon = tray.Tray(api._window)          # closing the window hides it; RioFlow goes on working
             quick.on_press = icon.ask
             quick.begin()
+            updates.begin(icon)
             if startup.FLAG in sys.argv:
                 startup.run(icon.notify)
             webview.start(storage_path=str(config.HOME / "webview"), private_mode=False)

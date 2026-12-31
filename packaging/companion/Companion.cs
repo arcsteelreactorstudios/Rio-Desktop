@@ -1,22 +1,28 @@
 // RioFlow Companion: RioFlow on another Windows computer, in a window of its own. The page comes from the PC that runs RioFlow, which made its own
 // certificate. The first time, the user compares its safety code with the one RioFlow shows; from then on only that certificate is accepted.
+// With the switch at the bottom the user lets RioFlow work on this computer too. It is off at every start; helper.py does the work, and ends with Stop.
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Security.Authentication;
 using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 [assembly: System.Reflection.AssemblyTitle("RioFlow Companion")]
 [assembly: System.Reflection.AssemblyCompany("Arcsteel Reactor Studios")]
-[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.3.0.0")]
 
 class Companion : Form
 {
@@ -29,6 +35,15 @@ class Companion : Form
     readonly TextBox address = new TextBox { Width = 380, BorderStyle = BorderStyle.FixedSingle, AccessibleName = "Address" };
     readonly Label about = Words(""), code = Words("");
     readonly Button go = Press("Connect"), yes = Press("Yes, it's the same"), no = Press("No");
+    readonly Panel bar = new Panel { Dock = DockStyle.Bottom, Height = 42, Visible = false, BackColor = Color.FromArgb(36, 37, 40) };
+    readonly CheckBox allow = new CheckBox { Text = "Let RioFlow work on this computer", AutoSize = true, AutoCheck = false, Location = new Point(12, 11) };
+    readonly Label doing = new Label { AutoSize = true, Location = new Point(300, 11), AccessibleName = "What RioFlow does here" };
+    readonly Button stop = Press("Stop");
+    readonly Badge badge = new Badge();
+    readonly HashSet<string> busy = new HashSet<string>();
+    readonly Timer quiet = new Timer { Interval = 2500 };
+    Process helper;
+    bool sky;
     WebView2 web;
     Uri pc;
     string pin = "", offered = "";
@@ -62,6 +77,25 @@ class Companion : Form
         start.Resize += middle;
         box.SizeChanged += middle;
         Controls.Add(start);
+        stop.Margin = new Padding(0);
+        stop.Visible = false;
+        bar.Controls.AddRange(new Control[] { allow, doing, stop });
+        bar.Layout += delegate
+        {
+            doing.Left = allow.Right + 16;
+            stop.Location = new Point(bar.Width - stop.Width - 10, (bar.Height - stop.Height) / 2);
+            allow.Top = doing.Top = (bar.Height - allow.Height) / 2;
+        };
+        Controls.Add(bar);
+        allow.Click += async delegate { if (helper == null) await Allow(); else End("Off"); };
+        stop.Click += delegate { End("Stopped"); };
+        badge.Stop.Click += delegate { End("Stopped"); };
+        quiet.Tick += delegate { quiet.Stop(); badge.Hide(); };
+        FormClosing += delegate { End(""); };
+        FormClosed += delegate(object s, FormClosedEventArgs e) { if (e.CloseReason == CloseReason.UserClosing) Install(); };
+        Shown += delegate { LookForUpdate(); };
+        again.Tick += delegate { LookForUpdate(); };
+        again.Start();
         AcceptButton = go;
         go.Click += async delegate { await Connect(); };
         yes.Click += async delegate { pin = offered; Save(); await Open(); };
@@ -89,6 +123,8 @@ class Companion : Form
     void Ask(string message)
     {
         if (web != null) web.Visible = false;
+        End("");                                                     // another PC may be next
+        bar.Visible = false;
         start.Visible = true;
         start.BringToFront();
         about.Text = message;
@@ -177,7 +213,7 @@ class Companion : Form
                 core.PermissionRequested += delegate(object s, CoreWebView2PermissionRequestedEventArgs e) { if (!Ours(e.Uri)) e.State = CoreWebView2PermissionState.Deny; };
                 core.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs e)
                 {
-                    if (e.IsSuccess) { start.Visible = false; web.Visible = true; web.BringToFront(); web.Focus(); }
+                    if (e.IsSuccess) { start.Visible = false; bar.Visible = web.Visible = true; web.BringToFront(); web.Focus(); }
                     else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) Ask("RioFlow's page didn't open (" + e.WebErrorStatus + "). Try again.");
                 };
             }
@@ -186,6 +222,185 @@ class Companion : Form
         }
         catch (WebView2RuntimeNotFoundException) { Ask("This computer needs Microsoft Edge WebView2. Windows 11 has it. On Windows 10, get the Evergreen version from Microsoft's website, then try again."); }
         catch (Exception e) { Ask("RioFlow's window couldn't open: " + e.Message); }
+    }
+
+    // ------------------------------------------------------------------ updates
+    const string Releases = "https://github.com/arcsteelreactorstudios/RioFlow/releases";
+    const string Key =                                               // also in desktop/updates.py, which explains the file
+        "ae2920da30a06a0c76af3ea65a61b46f2185e3153cae582646b7195271e5cf5bf84612c50419493fce06dae7deb98e775d2128418f4f27b0421c9ded9eec32ed"
+        + "165250a29dab851eaddd9f8b89c2313d49339a351a89564e90f3ae69ebc98fd05139943bb923e5a516c5c6ef1f28e38c778b200772ef58ff91f0288b1b2f2830"
+        + "669191402bfa6993e85ab74f145ed31170c5b56cd1478593ebe841a835067bdfac5e340b4317e4d6f62d7afd6ddafed4dc06b3106ed6dbc0a93679158fc39a39"
+        + "86fb26fa23d31cc28667306770ce7c8d36f7b9b199cbb5ea27beea305e45f178c336ed5f4a11f0885fcc01aec536a42a6cce37fef46d577de271982f6c576284"
+        + "59c6179a221388d8f4b6befd2e49fed28b5e298695a059f885f2c20ed11da2b6c5e0ed4d60a2731de5da001a7693559d1ed30ca5bef21badf15f66e248b5f1bb"
+        + "cc285f31f19908bc2572298f70af9b4063093c83830f190b3a12e16b4f0d6ab7d9bbdfe0787a3bda9e7acb9461d1dab1537519eab3a38bf9b421b4bc3a2be01b";
+    readonly Timer again = new Timer { Interval = 6 * 3600 * 1000 };
+    string setup = "", setupHash = "";
+
+    /// Get a newer version, if there is one. It is installed when the window is closed. Without a connection nothing happens.
+    async void LookForUpdate()
+    {
+        try
+        {
+            string[] got = await Task.Run((Func<string[]>)Fetch);
+            if (got != null) { setup = got[0]; setupHash = got[1]; }
+        }
+        catch (Exception) { }                                        // next time
+    }
+
+    static byte[] Bytes(string hex)
+    {
+        byte[] b = new byte[hex.Length / 2];
+        for (int i = 0; i < b.Length; i++) b[i] = Convert.ToByte(hex.Substring(2 * i, 2), 16);
+        return b;
+    }
+
+    /// The setup of a newer version and its SHA-256, or null.
+    static string[] Fetch()
+    {
+        ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+        string folder = Path.Combine(Home, "updates");
+        byte[] about = Download(Releases + "/latest/download/update.signed", 20000);
+        int line = Array.IndexOf(about, (byte)10);
+        byte[] text = new byte[about.Length - line - 1];
+        Array.Copy(about, line + 1, text, 0, text.Length);
+        using (RSACryptoServiceProvider rsa = new RSACryptoServiceProvider())
+        {
+            rsa.PersistKeyInCsp = false;
+            rsa.ImportParameters(new RSAParameters { Modulus = Bytes(Key), Exponent = new byte[] { 1, 0, 1 } });
+            if (!rsa.VerifyData(text, "SHA256", Convert.FromBase64String(Encoding.ASCII.GetString(about, 0, line)))) return null;
+        }
+        Dictionary<string, object> all = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(text));
+        Dictionary<string, object> mine = (Dictionary<string, object>)all["companion"];
+        string tag = (string)all["tag"], file = (string)mine["file"], hash = (string)mine["sha256"], path = Path.Combine(folder, Path.GetFileName(file));
+        Version now = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+        if (new Version((string)mine["version"]) <= new Version(now.Major, now.Minor, now.Build))
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            return null;
+        }
+        if (!Regex.IsMatch(tag, @"^v[\d.]+$") || !Regex.IsMatch(file, @"^[\w.-]+\.exe$")) return null;
+        if (!File.Exists(path) || Sha256(File.ReadAllBytes(path)) != hash)
+        {
+            byte[] data = Download(Releases + "/download/" + tag + "/" + file, (int)mine["size"]);
+            if (Sha256(data) != hash) return null;
+            Directory.CreateDirectory(folder);
+            File.WriteAllBytes(path, data);
+        }
+        return new[] { path, hash };
+    }
+
+    static byte[] Download(string url, int most)
+    {
+        HttpWebRequest ask = (HttpWebRequest)WebRequest.Create(url);
+        ask.UserAgent = "RioFlow";
+        ask.Timeout = ask.ReadWriteTimeout = 60000;
+        using (WebResponse answer = ask.GetResponse())
+        using (Stream from = answer.GetResponseStream())
+        using (MemoryStream to = new MemoryStream())
+        {
+            byte[] piece = new byte[1 << 16];
+            for (int n; (n = from.Read(piece, 0, piece.Length)) > 0; )
+            {
+                to.Write(piece, 0, n);
+                if (to.Length > most) throw new InvalidDataException();
+            }
+            return to.ToArray();
+        }
+    }
+
+    void Install()
+    {
+        try
+        {
+            if (setup == "" || Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName).Length > 1 || Sha256(File.ReadAllBytes(setup)) != setupHash) return;
+            Process.Start(new ProcessStartInfo(setup, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /MERGETASKS=!desktopicon") { UseShellExecute = false });
+        }
+        catch (Exception) { }                                        // the old version stays; it is tried again next time
+    }
+
+    // ------------------------------------------------------------------ RioFlow works on this computer
+    [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr window, int id, uint keys, uint key);
+    [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr window, int id);
+
+    async Task Allow()
+    {
+        string key = "";
+        if (Ours(web.Source.AbsoluteUri))                            // the page's sign-in on this computer
+            key = new JavaScriptSerializer().Deserialize<string>(await web.CoreWebView2.ExecuteScriptAsync("localStorage.getItem('rio_key')")) ?? "";
+        if (!Regex.IsMatch(key, @"^[\w-]{16,200}$")) { doing.Text = "Sign in to RioFlow in this window first."; return; }
+        if (MessageBox.Show(this, "RioFlow on " + pc.Host + " can then, in the chats and automations you choose this computer for:\n\n"
+            + "•  read, change and delete files you can open\n•  run commands and programs\n•  with Sky Wave: see this screen, click and type\n\n"
+            + "It asks first as set in RioFlow; with “Auto-approve” on, it doesn't ask before files and commands. Changes here can't be taken back with Rewind.\n\n"
+            + "It is on until you press Stop, press Ctrl+Alt+X or close this window.",
+            "Let RioFlow work on this computer?", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        if (helper != null) return;
+        Process p = new Process();
+        p.StartInfo = new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "helper", "RioFlow Helper.exe"))
+        { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8 };
+        p.OutputDataReceived += delegate(object s, DataReceivedEventArgs e)
+        {
+            try { BeginInvoke((Action)delegate { if (p == helper) Heard(e.Data); }); }
+            catch (InvalidOperationException) { }                    // the window is closed
+        };
+        try { p.Start(); }
+        catch (Exception e) { doing.Text = "It couldn't start: " + e.Message; return; }
+        helper = p;
+        byte[] first = Encoding.ASCII.GetBytes(new JavaScriptSerializer().Serialize(new Dictionary<string, object> {
+            { "host", pc.Host }, { "port", pc.Port }, { "pin", pin }, { "key", key }, { "window", Process.GetCurrentProcess().Id } }) + "\n");
+        p.StandardInput.BaseStream.Write(first, 0, first.Length);
+        p.StandardInput.BaseStream.Flush();
+        p.BeginOutputReadLine();
+        allow.Checked = stop.Visible = true;
+        doing.Text = "Connecting…";
+        RegisterHotKey(Handle, 1, 0x4003, 'X');                      // Ctrl+Alt, once per press
+    }
+
+    /// A line from the helper, or null when it has ended.
+    void Heard(string line)
+    {
+        if (line == null) { End("It ended unexpectedly. Switch it on again."); return; }
+        Dictionary<string, object> said;
+        try { said = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(line); }
+        catch (ArgumentException) { return; }
+        object v;
+        if (said.TryGetValue("state", out v))
+        {
+            string state = (string)v;
+            if (state == "refused") { End("RioFlow refused. Only the owner's sign-in can do this, and RioFlow on the PC must be up to date."); return; }
+            doing.Text = state == "on" ? "On. Choose this computer in a chat or automation." : state == "certificate" ? "Another PC answers at this address." : "The PC doesn't answer. Trying again…";
+        }
+        if (said.TryGetValue("sky", out v)) sky = (bool)v;
+        if (said.TryGetValue("busy", out v)) busy.Add((string)v);
+        if (said.TryGetValue("idle", out v)) busy.Remove((string)v);
+        if (sky || busy.Count > 0)
+        {
+            quiet.Stop();
+            badge.Say(sky ? "RioFlow sees and controls this computer" : "RioFlow is working on this computer");
+        }
+        else if (badge.Visible) quiet.Start();
+    }
+
+    /// Off, at once: the helper ends every command it started when its input closes.
+    void End(string why)
+    {
+        if (helper == null) return;
+        Process p = helper;
+        helper = null;
+        UnregisterHotKey(Handle, 1);
+        busy.Clear();
+        sky = false;
+        quiet.Stop();
+        badge.Hide();
+        allow.Checked = stop.Visible = false;
+        doing.Text = why;
+        try { p.StandardInput.Close(); } catch (Exception) { }
+        try { if (!p.WaitForExit(3000)) p.Kill(); } catch (Exception) { }
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == 0x0312) End("Stopped");                         // Ctrl+Alt+X
+        base.WndProc(ref m);
     }
 
     bool Ours(string url)
@@ -199,6 +414,39 @@ class Companion : Form
     {
         Uri uri;
         if (Uri.TryCreate(url, UriKind.Absolute, out uri) && (uri.Scheme == "https" || uri.Scheme == "http")) Process.Start(uri.AbsoluteUri);
+    }
+
+    /// On top of everything while RioFlow uses this computer, also when the window is minimized.
+    class Badge : Form
+    {
+        public readonly Button Stop = Press("Stop");
+        readonly Label text = new Label { AutoSize = true, Margin = new Padding(10, 12, 8, 0) };
+        readonly FlowLayoutPanel row = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+
+        public Badge()
+        {
+            Text = "RioFlow is using this computer";
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            TopMost = true;
+            StartPosition = FormStartPosition.Manual;
+            BackColor = Color.FromArgb(196, 84, 32);
+            ForeColor = Color.White;
+            Font = new Font("Segoe UI Semibold", 10);
+            row.Controls.AddRange(new Control[] { text, Stop });
+            Controls.Add(row);
+        }
+
+        protected override bool ShowWithoutActivation { get { return true; } }
+
+        public void Say(string what)
+        {
+            text.Text = what;
+            ClientSize = row.PreferredSize;
+            Rectangle area = Screen.PrimaryScreen.WorkingArea;
+            Location = new Point(area.Left + (area.Width - Width) / 2, area.Top);
+            if (!Visible) Show();
+        }
     }
 
     [STAThread]

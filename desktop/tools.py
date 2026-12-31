@@ -14,15 +14,8 @@ import base64
 import difflib
 import io
 import json
-import os
-import re
-import shutil
-import subprocess
-import sys
-import tempfile
 import threading
 import time
-import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -32,16 +25,13 @@ from PIL import Image, ImageOps
 import agent.tools as base
 from desktop import config, pc, pictures, providers, scene3d, smart_home
 from desktop.browser import BROWSER
+from desktop.hands import (DOCUMENTS, PICTURE_FILES, _clip, _path, project_folder, read_text, t_bash, t_bash_output, t_edit, t_glob, t_grep, t_kill_shell,
+                           t_powershell, t_run_python, t_write)
 from desktop.kalibridge import KALI
 from desktop.mcp import HUB
 from desktop.skywave import SKY
 
-from desktop import artifacts, chats, documents, identity, knowledge, library, mail, memory, own_tools, research, skills, surveillance, undo
-GIT_BASH = next((p for p in [r"C:\Program Files\Git\bin\bash.exe", r"C:\Program Files (x86)\Git\bin\bash.exe"]
-                 if os.path.exists(p)), shutil.which("bash"))
-NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-MAX_OUT = 12000
-SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", ".mypy_cache", ".pytest_cache", "dist", "build"}
+from desktop import artifacts, chats, documents, identity, knowledge, laptops, library, mail, memory, own_tools, research, skills, surveillance, undo
 
 
 @dataclass
@@ -51,26 +41,28 @@ class ToolContext:
     emit: Callable[[dict], None]                        # send an event to the UI
     run_subagent: Callable[[str, str], str] | None = None
     ask_user: Callable[[list[dict]], tuple] | None = None      # show a question form and wait for the answers
-    handoff: Callable[[str, str], str] | None = None    # Chat mode: start a Code chat with a brief
     stopped: Callable[[], bool] = lambda: False         # the user pressed Stop
     shells: dict = field(default_factory=dict)          # background Bash processes of this chat
+    computer: str = ""                                  # the laptop its files, commands and apps are on (laptops.py); "" is this PC
+
+    def keep(self, path: Path, write):                  # what the file tools do around their work (hands.py)
+        undo.change(self.chat_id, path, write)
+
+    def started(self, proc):
+        pass
+
+    def woke(self, sid: str, command: str, text: str):
+        from desktop import engine                      # it imports this module
+        engine.wake(self.chat_id, "command", sid, command, text)
+
+    def shell_ended(self, sid: str):
+        from desktop import engine
+        engine.shell_ended(self.chat_id, sid)
 
 
 def _fn(name, description, props, required=()):
     return {"type": "function", "function": {"name": name, "description": description, "parameters": {
         "type": "object", "properties": props, "required": list(required)}}}
-
-
-def _path(ctx: ToolContext, p: str) -> Path:
-    path = Path(os.path.expandvars(os.path.expanduser(p)))
-    return path if path.is_absolute() else Path(ctx.cwd) / path
-
-
-def _clip(text: str, limit: int = MAX_OUT) -> str:
-    if len(text) <= limit:
-        return text
-    half = limit // 2
-    return text[:half] + f"\n\n...[{len(text) - limit} characters cut]...\n\n" + text[-half:]
 
 
 # ===================================================================== files
@@ -80,21 +72,7 @@ def t_read(ctx, file_path, offset=None, limit=None, pages=None):
         return {"error": f"{path} is a directory; use Bash (ls) or Glob to list it"}
     if path.suffix.lower() in PICTURE_FILES:
         return _picture(ctx, path)
-    if path.suffix.lower() in documents.KINDS or path.suffix.lower() == ".pdf":
-        lines = documents.text_of(path).splitlines()
-    else:
-        data = path.read_bytes()
-        if b"\x00" in data[:4096]:
-            return {"error": f"{path.name} is a binary file ({len(data)} bytes); it cannot be read as text"}
-        lines = data.decode("utf-8", errors="replace").splitlines()
-    start = max(int(offset or 1), 1)
-    end = start - 1 + int(limit or 2000)
-    body = "\n".join(f"{i:>6}\t{line[:2000]}" for i, line in enumerate(lines[start - 1:end], start))
-    more = f"\n...({len(lines) - end} more lines; read on with offset={end + 1})" if len(lines) > end else ""
-    return _clip(body, 60000) + more if lines else "(empty file)"
-
-
-PICTURE_FILES = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"}
+    return read_text(ctx, path, offset, limit, documents.text_of(path).splitlines() if path.suffix.lower() in DOCUMENTS else None)
 
 
 def _picture(ctx, path: Path) -> dict:
@@ -112,207 +90,6 @@ def _picture(ctx, path: Path) -> dict:
     kind = "jpeg" if out.getvalue()[:2] == b"\xff\xd8" else "png"
     name = chats.save_picture(ctx.chat_id, f"data:image/{kind};base64," + base64.b64encode(out.getvalue()).decode())
     return {"picture": name, "file": str(path), "size": f"{size[0]} x {size[1]}", "note": "You can see it now."}
-
-
-def t_write(ctx, file_path, content):
-    path = _path(ctx, file_path)
-    if path.suffix.lower() in documents.KINDS or path.suffix.lower() == ".pdf":
-        return {"error": f"Write makes plain text files, so {path.name} would not open. Make it with run_python and a library such "
-                         "as python-docx, openpyxl or python-pptx."}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    existed = path.exists()
-    undo.change(ctx.chat_id, path, lambda: path.write_text(content, encoding="utf-8", newline=""))
-    return {"file_path": str(path), "action": "overwrote" if existed else "created",
-            "lines": content.count("\n") + 1}
-
-
-def t_edit(ctx, file_path, old_string, new_string, replace_all=False):
-    path = _path(ctx, file_path)
-    text = path.read_bytes().decode("utf-8")
-    if "\r\n" in text and "\r\n" not in old_string:           # Read shows plain lines: keep the file's own line endings
-        old_string, new_string = old_string.replace("\n", "\r\n"), new_string.replace("\r\n", "\n").replace("\n", "\r\n")
-    n = text.count(old_string)
-    if not old_string:
-        return {"error": "old_string is empty; use Write to create a file"}
-    if n == 0:
-        return {"error": "old_string was not found in the file. Read the file again and copy the text exactly, "
-                         "including indentation"}
-    if n > 1 and not replace_all:
-        return {"error": f"old_string occurs {n} times; add surrounding lines to make it unique, or set replace_all"}
-    changed = text.replace(old_string, new_string) if replace_all else text.replace(old_string, new_string, 1)
-    undo.change(ctx.chat_id, path, lambda: path.write_text(changed, encoding="utf-8", newline=""))
-    return {"file_path": str(path), "replacements": n if replace_all else 1}
-
-
-def t_glob(ctx, pattern, path=None):
-    root = _path(ctx, path or ".")
-    hits = []
-    for p in root.glob(pattern):
-        if not SKIP_DIRS.intersection(p.relative_to(root).parts[:-1]) and p.is_file():
-            hits.append(p)
-        if len(hits) >= 2000:
-            break
-    hits.sort(key=lambda p: p.stat().st_mtime, reverse=True)
-    return "\n".join(str(p) for p in hits[:200]) + (f"\n...({len(hits) - 200} more)" if len(hits) > 200 else "") \
-        if hits else "No files found"
-
-
-def t_grep(ctx, pattern, path=None, glob=None, output_mode="files_with_matches", type=None, head_limit=None,
-           multiline=False, **flags):
-    root = _path(ctx, path or ".")
-    rg = shutil.which("rg")
-    if rg:
-        args = [rg, "--no-heading", "--color", "never"]
-        args += {"files_with_matches": ["-l"], "count": ["-c"]}.get(output_mode, ["-n"])
-        if flags.get("-i"):
-            args.append("-i")
-        for k in ("-A", "-B", "-C"):
-            if flags.get(k) and output_mode == "content":
-                args += [k, str(int(flags[k]))]
-        if glob:
-            args += ["--glob", glob]
-        if type:
-            args += ["--type", type]
-        if multiline:
-            args += ["-U", "--multiline-dotall"]
-        args += ["-e", pattern, str(root)]
-        out = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                             timeout=60, creationflags=NO_WINDOW).stdout
-    else:                                                     # plain Python fallback
-        rx = re.compile(pattern, (re.I if flags.get("-i") else 0) | (re.S | re.M if multiline else 0))
-        files = [root] if root.is_file() else [p for p in root.rglob(glob or "*")
-                                                if p.is_file() and not SKIP_DIRS.intersection(p.parts)]
-        rows = []
-        for f in files[:20000]:
-            try:
-                text = f.read_text(encoding="utf-8")
-            except (UnicodeDecodeError, OSError):
-                continue
-            if output_mode == "files_with_matches":
-                if rx.search(text):
-                    rows.append(str(f))
-            elif output_mode == "count":
-                c = len(rx.findall(text))
-                if c:
-                    rows.append(f"{f}:{c}")
-            else:
-                rows += [f"{f}:{i}:{line}" for i, line in enumerate(text.splitlines(), 1) if rx.search(line)]
-        out = "\n".join(rows)
-    lines = out.splitlines()
-    if head_limit:
-        lines = lines[:int(head_limit)]
-    return _clip("\n".join(lines)) if lines else "No matches found"
-
-
-# ===================================================================== shells
-WAKE_GAP = 30                                  # seconds between two messages about the output of one command
-
-
-PS_UTF8 = "[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; "      # else é and the like come out wrong
-
-
-def _shell_args(command: str, kind: str):
-    if kind == "powershell":
-        return ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", PS_UTF8 + command]
-    if GIT_BASH:
-        return [GIT_BASH, "-c", command]
-    return ["cmd.exe", "/c", command]
-
-
-def _run_shell(ctx, command, timeout, kind, background=False, wake_on=None):
-    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
-    look_for = re.compile(wake_on, re.IGNORECASE) if wake_on else None
-    background = background or bool(wake_on)
-    if background:
-        sid = "shell_" + uuid.uuid4().hex[:6]
-        log = Path(tempfile.gettempdir()) / f"rio_{sid}.log"
-        fh = open(log, "w", encoding="utf-8", errors="replace")
-        proc = subprocess.Popen(_shell_args(command, kind), cwd=ctx.cwd, stdout=fh, stderr=subprocess.STDOUT,
-                                stdin=subprocess.DEVNULL, env=env, creationflags=NO_WINDOW)
-        ctx.shells[sid] = {"proc": proc, "log": log, "read": 0, "command": command}
-
-        def follow():
-            from desktop import engine                   # engine imports this module
-            seen, quiet = 0, 0.0                         # characters read; no second message before this time
-            while look_for and proc.poll() is None:
-                time.sleep(1)
-                if time.time() < quiet or sid not in ctx.shells:
-                    continue
-                text = log.read_text(encoding="utf-8", errors="replace")
-                whole = text.rfind("\n") + 1             # a line that is still being written waits for its end
-                hits = [line for line in text[seen:whole].splitlines() if look_for.search(line)]
-                seen = max(seen, whole)
-                if hits:
-                    quiet = time.time() + WAKE_GAP
-                    engine.wake(ctx.chat_id, "command", sid, command, "Still running. New output you wanted to know about:\n\n" + "\n".join(hits[-20:])[-3000:])
-            proc.wait()
-            fh.close()
-            time.sleep(0.5)                              # a KillShell or BashOutput that is just running comes first
-            engine.shell_ended(ctx.chat_id, sid)
-        threading.Thread(target=follow, daemon=True, name=sid).start()
-        return {"bash_id": sid, "status": "running in background",
-                "next": f"You are told when it ends{' or prints a line that fits wake_on' if look_for else ''}: don't wait for it. BashOutput(bash_id) shows its output so far, "
-                        "KillShell(shell_id) stops it."}
-    t = min(max(float(timeout or 120000) / 1000, 1), 600)
-    try:
-        p = subprocess.run(_shell_args(command, kind), cwd=ctx.cwd, capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=t, stdin=subprocess.DEVNULL, env=env, creationflags=NO_WINDOW)
-    except subprocess.TimeoutExpired as exc:
-        out = (exc.stdout or "") if isinstance(exc.stdout, str) else ""
-        return {"error": f"timed out after {t:.0f}s (use run_in_background for long commands)", "output": _clip(out)}
-    out = (p.stdout or "") + (("\n" if p.stdout else "") + p.stderr if p.stderr else "")
-    return {"exit_code": p.returncode, "output": _clip(out.strip()) or "(no output)"}
-
-
-def t_bash(ctx, command, timeout=None, description=None, run_in_background=False, wake_on=None):
-    return _run_shell(ctx, command, timeout, "bash", bool(run_in_background), wake_on)
-
-
-def t_powershell(ctx, command, timeout=None, description=None, run_in_background=False, wake_on=None):
-    return _run_shell(ctx, command, timeout, "powershell", bool(run_in_background), wake_on)
-
-
-def t_bash_output(ctx, bash_id):
-    sh = ctx.shells.get(bash_id)
-    if not sh:
-        return {"error": f"no background shell {bash_id}; running: {list(ctx.shells)}"}
-    text = sh["log"].read_text(encoding="utf-8", errors="replace")
-    new, sh["read"] = text[sh["read"]:], len(text)
-    code = sh["proc"].poll()
-    if code is not None:
-        sh["told"] = True                                    # no message about it any more
-    return {"status": "running" if code is None else f"exited with code {code}", "new_output": _clip(new) or "(none)"}
-
-
-def t_kill_shell(ctx, shell_id):
-    sh = ctx.shells.pop(shell_id, None)
-    if not sh:
-        return {"error": f"no background shell {shell_id}"}
-    subprocess.run(["taskkill", "/F", "/T", "/PID", str(sh["proc"].pid)], capture_output=True, creationflags=NO_WINDOW)
-    return {"killed": shell_id}
-
-
-def _python() -> list[str] | None:
-    """The user's Python (the installed app is not one); the app's own when run from source."""
-    if not config.FROZEN:
-        return [sys.executable]
-    for name, extra in (("py", ["-3"]), ("python", []), ("python3", [])):
-        exe = shutil.which(name)
-        if exe and "WindowsApps" not in exe:             # skip the Microsoft Store stub
-            return [exe, *extra]
-    return None
-
-
-def t_run_python(ctx, code):
-    py = _python()
-    if not py:
-        return {"error": "Python is not installed on this PC. Ask the user before installing it "
-                         "(winget install -e --id Python.Python.3.13)."}
-    # not -I: the program has to be able to import the modules in the working folder it tests
-    p = subprocess.run([*py, "-c", code], cwd=ctx.cwd, capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", timeout=120, creationflags=NO_WINDOW,
-                       env=dict(os.environ, PYTHONIOENCODING="utf-8"))
-    return {"stdout": _clip(p.stdout, 8000), "stderr": _clip(p.stderr, 4000), "exit_code": p.returncode}
 
 
 # ===================================================================== web, info, memory
@@ -415,13 +192,36 @@ def t_todo(ctx, todos):
     return {"ok": True, "todos": len(clean)}
 
 
-def t_request_code(ctx, title, brief):
-    # Only reached after the user approved (needs_approval is always True for this tool).
-    if not ctx.handoff:
-        return {"error": "already in Code mode: do the work here"}
-    new_id = ctx.handoff(title, brief)
-    ctx.emit({"type": "handoff", "chat_id": new_id})
-    return {"switched": True, "note": "The user is now in Code mode, where RioFlow is working on your brief."}
+_starting = threading.Lock()
+
+
+def loose(chat: dict) -> bool:
+    """Whether a chat has no folder of its own yet: it works in the user's home folder, where files of ours don't belong."""
+    return Path(chat["cwd"]) == Path(laptops.home(chat["computer"]) if chat.get("computer") else Path.home())
+
+
+def t_start_project(ctx, name):
+    from desktop import engine                               # it imports this module
+    with _starting:
+        chat = chats.load_chat(ctx.chat_id)
+        if loose(chat):
+            folder = laptops.call(ctx.computer, "project", {"name": name}) if ctx.computer else project_folder(name)
+            engine.change_chat(ctx.chat_id, {"cwd": folder}, touch=False)
+        else:
+            folder = chat["cwd"]                             # it has one, or a sub-agent was quicker
+        ctx.cwd = folder
+    ctx.emit({"type": "folder", "cwd": folder})
+    return {"working_folder": folder, "note": "This chat works here from now on: relative paths and commands start in this folder."}
+
+
+def misplaced(ctx, name: str, args: dict) -> str:
+    """Why a new file may not go where the model wants it, or "". Only what would litter the user's home folder is refused."""
+    if name != "Write" or not args.get("file_path") or not loose({"cwd": ctx.cwd, "computer": ctx.computer}):
+        return ""
+    path = _path(ctx, str(args["file_path"]))
+    if path.parent != Path(ctx.cwd) or not ctx.computer and path.exists():
+        return ""
+    return "This would put a file straight into the user's home folder. Call start_project with a short name that fits the work first, then write it there."
 
 
 def t_agent(ctx, description, prompt, subagent_type=None, run_in_background=False):
@@ -442,8 +242,8 @@ def t_stop_agent(ctx, agent_id):
 
 
 def t_show(ctx, title, kind="", content="", language="", file_path=""):
-    if file_path and _who(ctx):
-        raise ValueError("give the content itself: files on the PC can't be opened in this account")
+    if file_path and (_who(ctx) or ctx.computer):
+        raise ValueError("give the content itself: files on the laptop can't be opened from here" if ctx.computer else "give the content itself: files on the PC can't be opened in this account")
     return artifacts.show(ctx.chat_id, title, kind, content, language, _path(ctx, file_path) if file_path else None)
 
 
@@ -589,7 +389,7 @@ def t_schedule(ctx, **spec):
     if spec.get("automation"):
         from desktop import automations
         spec["automation"] = automations.find(spec["automation"])["id"]
-    task = tasks.put({**spec, "mode": chats.mode_of(chat), **{k: chat[k] for k in ("cwd", "provider", "model")}})
+    task = tasks.put({**spec, "mode": chats.mode_of(chat), "computer": chat.get("computer", ""), **{k: chat[k] for k in ("cwd", "provider", "model")}})
     return {"id": task["id"], "when": task["when"], **({"next": time.strftime("%Y-%m-%d %H:%M", time.localtime(task["next"]))} if task["next"] else {}),
             "note": "RioFlow has to be running then (in the background is enough), and the PC awake."}
 
@@ -597,7 +397,7 @@ def t_schedule(ctx, **spec):
 def t_save_automation(ctx, title, told, steps):
     from desktop import automations
     chat = chats.load_chat(ctx.chat_id)
-    auto = automations.add({"title": title, "told": told, "steps": steps, "mode": chats.mode_of(chat), **{k: chat[k] for k in ("cwd", "provider", "model")}})
+    auto = automations.add({"title": title, "told": told, "steps": steps, "mode": chats.mode_of(chat), "computer": chat.get("computer", ""), **{k: chat[k] for k in ("cwd", "provider", "model")}})
     return {"id": auto["id"], "saved": auto["title"], "next": "run_automation starts it, schedule_task plans it, and the user finds it under Automations."}
 
 
@@ -737,13 +537,14 @@ def t_b_text(ctx, offset=0):
 # ===================================================================== Sky Wave
 def t_request_sky(ctx, reason, app=None):
     # Only reached after the user approved (needs_approval is always True for this tool).
-    SKY.on(ctx.chat_id)
+    from desktop import engine                               # it imports this module
+    engine.start_skywave(ctx.chat_id)
     ctx.emit({"type": "skywave", "on": True})
     ctx.emit({"type": "pane", "pane": "skywave"})
     out = {"sky_wave": "on", "note": "Desktop tools are now available: desktop_snapshot, desktop_click, "
                                      "desktop_type, desktop_press_keys, desktop_scroll, desktop_focus_window, launch_app."}
     if app:
-        out["launch"] = SKY.launch(app)
+        out["launch"] = laptops.use(ctx, "launch_app", {"app": app}) if ctx.computer else SKY.launch(app)
     return out
 
 
@@ -1061,12 +862,9 @@ tool(_fn("request_sky_wave", "Ask the user to turn on Sky Wave, which lets you o
          "files, shell or the browser. Give a short reason; name `app` to launch it straight away.",
          {"reason": S, "app": {**S, "description": "Optional app to launch and control, e.g. 'Notepad', 'Spotify'"}},
          ["reason"]), t_request_sky, True)
-tool(_fn("request_code_mode", "Ask the user to switch to Code mode, where RioFlow can write, run and test code and "
-         "work with files and apps on their PC. Call it when the user wants you to build, write, fix or change a "
-         "program, script, website or files. `brief` is everything Code mode needs to do the job well: the goal, "
-         "requirements, details and preferences from this conversation, and how to check it works.",
-         {"title": {**S, "description": "3-6 word name for the job"}, "brief": S}, ["title", "brief"]),
-     t_request_code, True)
+tool(_fn("start_project", "Make a new folder in the user's Documents for what you are about to make, and work there from then on. Call it before you write "
+         "the first file of a script, program, website, document or other work of your own. Not when the user named a folder, or for changing files that exist.",
+         {"name": {**S, "description": "2-5 words that say what the project is, e.g. 'Snake Game' or 'Invoice Sorter'"}}, ["name"]), t_start_project)
 tool(_fn("list_chats", "List the user's other RioFlow chats: id, title, mode, folder and whether RioFlow is working there now.",
          {}), t_list_chats)
 tool(_fn("read_chat", "Read the latest messages of another RioFlow chat, for example to see how its work is going.",
@@ -1110,13 +908,13 @@ tool(_fn("search_knowledge", "Look something up in what the user had you read: f
 BROWSER_TOOLS = {n for n in TOOLS if n.startswith("browser_")}
 
 
-# Chat mode: talk, look things up and remember. Coding work moves to Code mode (request_code_mode).
+# Talk only: messengers, and jobs that the user didn't allow to use files and commands ("mode" is "chat").
 CHAT_TOOLS = ["deep_search", "find_website", "look_at_page", "web_search", "WebFetch", "get_current_datetime", "get_weather", "calculator", "save_memory",
-              "recall_memory", "forget_memory", "update_identity", "AskUserQuestion", "request_code_mode", "show_artifact", "show_3d", "check_pc", "about_rioflow", *NOTE_TOOLS, *TASK_TOOLS, *PEER_TOOLS]
+              "recall_memory", "forget_memory", "update_identity", "AskUserQuestion", "show_artifact", "show_3d", "check_pc", "about_rioflow", *NOTE_TOOLS, *TASK_TOOLS, *PEER_TOOLS]
 # Everyone but the admin: only what can't reach this PC, its files, its network or anyone else's data.
 MEMBER_TOOLS = ("deep_search", "find_website", "web_search", "WebFetch", "get_current_datetime", "get_weather", "calculator", "save_memory", "recall_memory",
                 "forget_memory", "AskUserQuestion", "show_artifact", "show_3d", "about_rioflow", *NOTE_TOOLS)
-ALWAYS_ASK = {"request_sky_wave", "request_code_mode"}     # the user's call even in Auto mode
+ALWAYS_ASK = {"request_sky_wave"}     # the user's call even in Auto mode
 
 
 def _with_list(name: str, heading: str, entries: dict[str, str]) -> dict:
@@ -1154,6 +952,9 @@ def _connected(mode: str, chat_id: str = "") -> list[dict]:
     return out
 
 
+HERE_ONLY = {"start_plan", "turn_on_kalibridge", "save_tool", "check_pc"}       # about files or programs of this PC: no use to a chat on a laptop
+
+
 def allowed(chat_id: str, name: str) -> bool:
     return not chats.owner(chat_id) or name in MEMBER_TOOLS
 
@@ -1163,10 +964,18 @@ def schemas_for(chat_id: str, sub_agent: bool = False, mode: str = "code") -> li
         return [TOOLS[n][0] for n in MEMBER_TOOLS]
     if mode == "chat":
         return [TOOLS[n][0] for n in CHAT_TOOLS if n in TOOLS] + _connected(mode, chat_id)
-    names = [n for n in TOOLS if n not in ("request_code_mode", "mcp_server_tools", "mcp_use_tool", "turn_on_kalibridge", "Skill", "own_tool", "automation_learned", "make_picture", "ask_model", "smart_device", "search_knowledge", *PLAN_TOOLS, *EMAIL_TOOLS, *HOME_TOOLS)
+    names = [n for n in TOOLS if n not in ("mcp_server_tools", "mcp_use_tool", "turn_on_kalibridge", "Skill", "own_tool", "automation_learned", "make_picture", "ask_model", "smart_device", "search_knowledge", *PLAN_TOOLS, *EMAIL_TOOLS, *HOME_TOOLS)
              and not (n in SKY_TOOLS and not SKY.is_on(chat_id))]
     if SKY.is_on(chat_id):
         names.remove("request_sky_wave")
+    try:
+        chat = chats.load_chat(chat_id) if chat_id else None
+    except FileNotFoundError:                       # deleted a moment ago
+        chat = None
+    if chat and chat.get("computer"):
+        names = [n for n in names if n not in HERE_ONLY]
+    if chat and not loose(chat):
+        names.remove("start_project")
     if sub_agent:                                   # sub-agents do focused work: no nesting, no desktop control
         names = [n for n in names if n not in ("Agent", "TodoWrite", "update_identity", "AskUserQuestion", "NextStep",
                                                 "request_sky_wave", "save_skill", "save_tool", "stop_agent", "show_artifact", "show_3d", *TASK_TOOLS, *PEER_TOOLS) and n not in SKY_TOOLS]
@@ -1193,12 +1002,23 @@ def needs_approval(name: str) -> bool:
     return HUB.route(name) is not None              # MCP tools can do anything their server can
 
 
+def far(ctx: ToolContext, name: str, args: dict):
+    """The same tool on the laptop this chat works on."""
+    if name in SKY_TOOLS:
+        if not SKY.is_on(ctx.chat_id):
+            return {"error": "Sky Wave is off. Call request_sky_wave first (the user must approve)."}
+        ctx.emit({"type": "pane", "pane": "skywave"})
+    return laptops.use(ctx, name, args)
+
+
 def run(ctx: ToolContext, name: str, args: dict) -> tuple[str, bool]:
     """Returns (result text for the model, is_error)."""
     if not allowed(ctx.chat_id if ctx else "", name):
         return json.dumps({"error": f"{name} isn't available in this account."}), True
     try:
-        if name in TOOLS:
+        if ctx and ctx.computer and name in laptops.FAR:
+            out = far(ctx, name, args or {})
+        elif name in TOOLS:
             out = TOOLS[name][1](ctx, **(args or {}))
         elif HUB.route(name):
             if not config.load()["connected_tools"]:
@@ -1217,13 +1037,15 @@ def run(ctx: ToolContext, name: str, args: dict) -> tuple[str, bool]:
     return _clip(json.dumps(out, ensure_ascii=False, default=str)), is_err
 
 
-def describe(name: str, args: dict, cwd: str) -> dict:
+def describe(name: str, args: dict, cwd: str, computer: str = "") -> dict:
     """What the approval card shows: a one-line summary and a detail block (command, diff, ...)."""
     a = args or {}
     if name in ("Bash", "PowerShell"):
         return {"summary": a.get("description") or f"Run a {name} command", "detail": a.get("command", "")}
     if name == "run_python":
         return {"summary": "Run Python code", "detail": a.get("code", "")}
+    if name == "Write" and computer:                # the old text is on the laptop
+        return {"summary": f"Write {a.get('file_path', '')}", "detail": _clip(a.get("content", ""), 6000)}
     if name == "Write":
         p = Path(a.get("file_path", ""))
         p = p if p.is_absolute() else Path(cwd) / p
@@ -1277,10 +1099,8 @@ def describe(name: str, args: dict, cwd: str) -> dict:
         except ValueError:
             to = a.get("chat", "")
         return {"summary": f"To: {to}", "detail": a.get("message", "")}
-    if name == "request_code_mode":
-        return {"summary": a.get("title") or "Code mode", "detail": a.get("brief", ""), "codemode": True}
     if name == "request_sky_wave":
         app = a.get("app")
-        return {"summary": "RioFlow wants to use Sky Wave to control your PC" + (f" and open {app}" if app else ""),
+        return {"summary": f"RioFlow wants to use Sky Wave to control {laptops.name(computer) if computer else 'your PC'}" + (f" and open {app}" if app else ""),
                 "detail": a.get("reason", ""), "skywave": True}
     return {"summary": f"Use {name}", "detail": _clip(json.dumps(a, indent=1, ensure_ascii=False), 3000)}

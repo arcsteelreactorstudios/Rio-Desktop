@@ -5,15 +5,15 @@ const away = () => /^100\./.test(location.hostname);
 
 // ------------------------------------------------------------------ options
 function phoneSheet() {
-  const st = S.state, skyOn = !!(S.chat && st.skywave.chat === S.chat.id), code = S.mode === "code", at = $("#phoneMenu");
+  const st = S.state, skyOn = !!(S.chat && st.skywave.chat === S.chat.id), at = $("#phoneMenu");
   const go = f => () => { closeModal(); f(); }, all = !isMember();
   modal([el("div", { class: "m-head" }, "Options", el("span", { class: "grow" }), el("button", { class: "icon-btn", onclick: closeModal }, icon("i-close"))),
     el("div", { class: "sheet" },
       all && dRow("i-laptop", "Control this PC", st.settings.remote_control ? "" : "Off in PC settings", go(startRemote)),
-      all && dRow("i-wave", "Sky Wave", code ? null : "Code chats only", go(toggleSky), code ? el("span", { class: "switch" + (skyOn ? " on" : "") }, el("i")) : null),
+      all && dRow("i-wave", "Sky Wave", null, go(toggleSky), el("span", { class: "switch" + (skyOn ? " on" : "") }, el("i"))),
       st.skywave.chat && !skyOn ? dRow("i-stop", "Stop Sky Wave", "on in another chat", go(() => $("#skyStop").click())) : null,
-      code ? dRow("i-pane", "Details, files and tasks", "", go(() => openPane("env"))) : null,
-      code ? dRow("i-globe", "RioFlow's browser", "", go(() => openPane("browser"))) : null,
+      all ? dRow("i-pane", "Details, files and tasks", "", go(() => openPane("env"))) : null,
+      all ? dRow("i-globe", "RioFlow's browser", "", go(() => openPane("browser"))) : null,
       dRow("i-chip", "Model and effort", `${modelName()} · ${EFFORT_INFO[effortOf()][0]}`, go(() => modelMenu(at))),
       all && dRow("i-shield", "Permissions", st.settings.permission_mode === "auto" ? "Auto-approve" : "Ask first", go(() => permMenu(at))),
       S.chat ? dRow("i-pen", "Rename chat", "", go(() => renameChat(S.chat))) : null,

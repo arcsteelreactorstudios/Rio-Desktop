@@ -25,7 +25,7 @@ function selectTab(tab) {
   $$(".pane-body").forEach(b => b.classList.toggle("hidden", b.dataset.body !== tab));
   // only stream what is on screen
   if (tab === "browser") { if (!$("#browserImg").src) $("#browserImg").src = `/api/browser/stream?t=${encodeURIComponent(TOKEN)}`; } else $("#browserImg").removeAttribute("src");
-  if (tab === "skywave") { if (!$("#skyImg").src) $("#skyImg").src = `/api/skywave/stream?t=${encodeURIComponent(TOKEN)}`; } else $("#skyImg").removeAttribute("src");
+  if (tab === "skywave") { const at = `/api/skywave/stream?chat=${S.chat?.id || ""}&t=${encodeURIComponent(TOKEN)}`; if ($("#skyImg").getAttribute("src") !== at) $("#skyImg").src = at; } else $("#skyImg").removeAttribute("src");
   if (tab === "browser") fitPage();
   if (tab === "env") refreshDetails().then(renderDetails);
 }
@@ -215,13 +215,14 @@ setInterval(async () => {
 // ------------------------------------------------------------------ Sky Wave state
 function renderSkyState() {
   const sw = S.state.skywave; const on = !!sw.chat;
-  document.body.classList.toggle("sky-on", on);
   $("#skybar").classList.toggle("hidden", !on);
   $("#skyState").textContent = on ? (S.chat && sw.chat === S.chat.id ? "On for this chat" : "On in another chat") : "Off";
   $("#skyState").classList.toggle("on", on);
+  $("#skyWhere").textContent = placeName(S.state.chats.find(c => c.id === sw.chat)?.computer);
+  $("#remoteBy").textContent = S.state.remote || "";
   $("#remotebar").classList.toggle("hidden", !S.state.remote || S.state.on_phone);
 }
-$("#remoteStop").onclick = async () => { await api("/remote/stop", { method: "POST" }); refreshState(); toast("Your phone no longer controls this PC"); };
+$("#remoteStop").onclick = async () => { await api("/remote/stop", { method: "POST" }); refreshState(); toast("Nothing else controls this PC any more"); };
 $("#skyStop").onclick = async () => { await api("/skywave/stop", { method: "POST" }); refreshState(); toast("Sky Wave is off"); };
 
 // ------------------------------------------------------------------ details panel
@@ -264,7 +265,7 @@ async function notesModal(cwd) {
   let n; try { n = await api(`/notes?cwd=${encodeURIComponent(cwd)}`); } catch (e) { return toast(e.message, true); }
   const text = el("textarea", { style: "min-height:240px", placeholder: "What this project is, how to run and test it, what to leave alone…" }, n.text);
   modal([el("div", { class: "m-head" }, "Project notes", el("span", { class: "grow" }), el("button", { class: "icon-btn", onclick: closeModal }, icon("i-close"))),
-    el("div", { class: "m-content" }, field(`For every Code chat in ${base(cwd)}`, text, `Saved as ${n.file} in that folder.`)),
+    el("div", { class: "m-content" }, field(`For every chat in ${base(cwd)}`, text, `Saved as ${n.file} in that folder.`)),
     el("div", { class: "m-foot" }, el("button", { class: "btn", onclick: closeModal }, "Cancel"), el("button", { class: "btn primary", onclick: async () => {
       try { await api("/notes", { method: "PUT", body: { cwd, text: text.value } }); closeModal(); toast("Project notes saved"); } catch (e) { toast(e.message, true); }
     } }, "Save"))], true);
@@ -276,7 +277,7 @@ function renderDetails() {
   const skyOn = !!(S.chat && st.skywave.chat === S.chat.id);
   const sw = el("span", { class: "switch" + (skyOn ? " on" : "") }, el("i"));
   const env = [
-    dRow("i-laptop", "This PC", inRio(t.provider) && rioHolds(t) ? (rt.state === "ready" ? (rt.device || "ready") : rt.state) : "local"),
+    dRow("i-laptop", placeName(t.computer, true), t.computer ? (placeOn(t.computer) ? "On" : "Not reachable") : inRio(t.provider) && rioHolds(t) ? (rt.state === "ready" ? (rt.device || "ready") : rt.state) : "local", places().length > 1 || t.computer ? e => placeMenu(e.currentTarget) : null),
     dRow("i-folder", base(t.cwd) || "Folder", parent, pickFolder),
     dRow("i-chip", modelName(), EFFORT_INFO[effortOf()][0], e => modelMenu(e.currentTarget)),
     dRow("i-shield", "Permissions", st.settings.permission_mode === "auto" ? "Auto-approve" : "Ask first", e => permMenu(e.currentTarget)),
@@ -284,7 +285,7 @@ function renderDetails() {
     dRow("i-note", "Instructions", st.settings.instructions.trim() ? "Edit" : "Add", () => openSettings("general")),
     dRow("i-brain", "Memory", st.memory ? `${st.memory} saved` : "Empty", memoryModal),
   ];
-  if (S.mode === "code" && t.cwd) env.push(dRow("i-code", "Project notes", null, () => notesModal(t.cwd)), dRow("i-branch", "Changes", "git", () => changesModal(t.cwd)));
+  if (!isMember() && t.cwd && !t.computer) env.push(dRow("i-code", "Project notes", null, () => notesModal(t.cwd)), dRow("i-branch", "Changes", "git", () => changesModal(t.cwd)));
   const mcp = st.mcp.filter(s => s.state !== "off").map(s => el("div", { class: "d-row", title: s.error || s.command },
     icon("i-plug"), el("span", { class: "d-l" }, s.name), el("span", { class: "st " + s.state }),
     el("span", { class: "d-v" }, s.state === "running" ? `${s.tools.length} tools` : s.state)));

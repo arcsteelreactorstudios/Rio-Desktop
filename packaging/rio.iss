@@ -3,7 +3,7 @@
 ; Installs for the current user only (no admin prompt). Silent install: RioSetup.exe /VERYSILENT /NAME="Sam"
 
 #define AppName "RioFlow"
-#define AppVersion "1.0.41"
+#define AppVersion "1.0.43"
 #define Publisher "Arcsteel Reactor Studios"
 
 [Setup]
@@ -92,6 +92,30 @@ end;
 function HadShortcut: Boolean;
 begin
   Result := OldShortcut;
+end;
+
+{ RioFlow updates itself (desktop/updates.py): /UPDATE=hidden or /UPDATE=window, how it was open. Nothing is asked, and it is opened again. }
+function Updating: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|}') <> '';
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := Updating and (PageID = NamePage.ID);
+end;
+
+{ Also when the update failed: RioFlow was closed for it. }
+procedure DeinitializeSetup;
+var
+  Flags, App: String;
+  Code: Integer;
+begin
+  if not Updating or CheckForMutexes('Local\RioDesktopSingleInstance') then Exit;
+  Flags := '--updated';
+  if ExpandConstant('{param:UPDATE|}') = 'hidden' then Flags := Flags + ' --hidden';
+  App := ExpandConstant('{localappdata}\Programs\Rio');
+  Exec(App + '\Rio.exe', Flags, App, SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
 function InitializeSetup: Boolean;

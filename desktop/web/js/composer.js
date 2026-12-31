@@ -91,8 +91,8 @@ function renderAttachments() {
 
 async function pickFolder() {
   let path = null;
-  if (window.pywebview?.api?.pick_folder) path = await window.pywebview.api.pick_folder(target().cwd);
-  else path = (await ask({ title: "Working folder", text: "The folder on the PC that RioFlow works in.", value: target().cwd, ok: "Use this folder" }))?.trim();
+  if (window.pywebview?.api?.pick_folder && !target().computer) path = await window.pywebview.api.pick_folder(target().cwd);
+  else path = (await ask({ title: "Working folder", text: `The folder on ${placeName(target().computer)} that RioFlow works in.`, value: target().cwd, ok: "Use this folder" }))?.trim();
   if (!path) return;
   if (S.chat) {
     try { await api(`/chats/${S.chat.id}`, { method: "PATCH", body: { cwd: path } }); S.chat.cwd = path; }
@@ -117,11 +117,10 @@ async function setPerm(mode) {
 }
 async function toggleSky() {
   if (!S.chat && !S.state.on_phone) return toast("Start a chat first. RioFlow can also ask for Sky Wave when it needs it.");
-  if (S.state.on_phone && S.mode === "chat") return toast("Sky Wave works in Code chats. Switch to Code first.");
   const on = !!S.chat && S.state.skywave.chat === S.chat.id;
-  if (!on && !await ask({ title: "Turn on Sky Wave for this chat?", text: "RioFlow will be able to see app windows and click, type and launch apps on this PC until you stop it (Ctrl+Alt+X on the PC).", ok: "Turn on" })) return;
-  if (!S.chat) await openChat((await api("/chats", { method: "POST", body: { ...S.draft, mode: "code" } })).id);
-  await api(`/chats/${S.chat.id}/skywave`, { method: "POST", body: { on: !on } });
+  if (!on && !await ask({ title: "Turn on Sky Wave for this chat?", text: `RioFlow will be able to see app windows and click, type and launch apps on ${placeName(target().computer)} until you stop it (Ctrl+Alt+X there).`, ok: "Turn on" })) return;
+  if (!S.chat && !await startChat()) return;
+  try { await api(`/chats/${S.chat.id}/skywave`, { method: "POST", body: { on: !on } }); } catch (e) { return toast(e.message, true); }
   await refreshState();
   if (!on) offerPane("skywave");
 }

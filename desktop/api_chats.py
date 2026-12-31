@@ -11,7 +11,7 @@ from pathlib import Path
 from fastapi import APIRouter, Body, Request
 from fastapi.responses import FileResponse, StreamingResponse
 
-from desktop import artifacts, chats, config, engine, library, people, prompts, shown, transfer, undo
+from desktop import artifacts, chats, config, engine, laptops, library, people, prompts, shown, transfer, undo
 from desktop.skywave import SKY
 
 routes = APIRouter()
@@ -46,10 +46,8 @@ def create_chat(request: Request, body: dict = Body(default={})):
         people.check_model(who, pick["provider"])
         chat = chats.new_chat(str(people.folder(who)), pick["provider"], pick.get("model"), body.get("effort") or people.prefs(who)["effort"], "chat", who, **more)
         return {**chat, "cwd": ""}
-    cwd = body.get("cwd") or config.load()["default_cwd"]
-    if not Path(cwd).is_dir():
-        raise ValueError(f"folder does not exist: {cwd}")
-    return chats.new_chat(cwd, body.get("provider"), body.get("model"), body.get("effort"), body.get("mode"), **more)
+    place = laptops.move({}, str(body.get("computer") or ""), body.get("cwd") or "")
+    return chats.new_chat(place["cwd"], body.get("provider"), body.get("model"), body.get("effort"), "code", computer=place["computer"], **more)
 
 
 @routes.post("/api/chats/{cid}/branch")
@@ -89,7 +87,7 @@ def get_chat(request: Request, cid: str, last: int = 0):
     chat["skywave"] = SKY.is_on(cid)
     chat["queued"] = engine.queued(cid)
     chat.pop("known", None)
-    chat["outputs"], chat["undo"] = chats.outputs(chat), undo.steps(cid)
+    chat["outputs"], chat["undo"] = chats.outputs(chat), {} if chat.get("computer") else undo.steps(cid)
     chat["shells"] = engine.shells(cid)
     messages = chat["messages"]
     base = run.base if run else 0
@@ -221,15 +219,20 @@ def stop_shell(cid: str, sid: str):
 
 @routes.patch("/api/chats/{cid}")
 def patch_chat(request: Request, cid: str, body: dict = Body(...)):
-    chats.load_chat(cid)
+    chat = chats.load_chat(cid)
     if who := request.state.who:
-        body = {k: v for k, v in body.items() if k != "cwd"}
+        body = {k: v for k, v in body.items() if k not in ("cwd", "computer")}
         if "provider" in body:
             people.check_model(who, body["provider"])
     if "provider" in body:
         config.get_provider(body["provider"])
-    if body.get("cwd") and not Path(body["cwd"]).is_dir():
-        raise ValueError(f"folder does not exist: {body['cwd']}")
+    if "computer" in body or body.get("cwd"):
+        far = str(body.get("computer", chat.get("computer")) or "")
+        if far != chat.get("computer", "") and engine.is_active(cid):
+            raise RuntimeError("RioFlow is working on this chat. Stop it first, then choose the other computer.")
+        body = {**body, **laptops.move(chat, far, body.get("cwd") or "")}
+        if far != chat.get("computer", "") and SKY.is_on(cid):
+            engine.stop_skywave()
     if body.get("effort") and body["effort"] not in chats.EFFORTS:
         raise ValueError(f"effort must be one of {list(chats.EFFORTS)}")
     if "title" in body:
@@ -237,13 +240,15 @@ def patch_chat(request: Request, cid: str, body: dict = Body(...)):
     changes = {k: body[k] for k in ("title", "provider", "model", "cwd", "effort") if body.get(k)}
     if "title" in changes:
         changes["titled"] = "user"
+    if "computer" in body:
+        changes["computer"] = body["computer"]
     if "next" in body:
         changes["next"] = None                               # the user closed the next-step box
     changes.update({k: body[k] for k in ("pinned", "archived") if isinstance(body.get(k), bool)})
     if "folder" in body:
         changes["folder"] = " ".join(str(body["folder"] or "").split())[:40]
     chat = engine.change_chat(cid, changes, touch=not set(changes) <= {"pinned", "archived", "folder"})
-    return {**{k: chat.get(k) for k in ("id", "title", "provider", "model", "effort")}, "cwd": "" if request.state.who else chat["cwd"]}
+    return {**{k: chat.get(k) for k in ("id", "title", "provider", "model", "effort")}, "cwd": "" if request.state.who else chat["cwd"], "computer": chat.get("computer", "")}
 
 
 @routes.delete("/api/chats/{cid}")
@@ -340,7 +345,7 @@ def approve(cid: str, aid: str, body: dict = Body(...)):
 def toggle_skywave(cid: str, body: dict = Body(...)):
     chats.load_chat(cid)
     if body.get("on"):
-        SKY.on(cid)
+        engine.start_skywave(cid)
     elif SKY.is_on(cid):
         engine.stop_skywave()
     return {"on": SKY.is_on(cid)}

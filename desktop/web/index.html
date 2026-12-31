@@ -69,13 +69,13 @@
 
 <div id="skybar" class="skybar hidden" role="alert">
   <svg class="ic"><use href="#i-wave"/></svg>
-  <span><b>Sky Wave</b> can control your PC in this chat. Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>X</kbd> anywhere to stop it.</span>
+  <span><b>Sky Wave</b> can control <span id="skyWhere">your PC</span> in this chat. Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>X</kbd> anywhere to stop it.</span>
   <button id="skyStop" class="btn danger sm">Stop Sky Wave</button>
 </div>
 
 <div id="remotebar" class="skybar hidden" role="alert">
   <svg class="ic"><use href="#i-laptop"/></svg>
-  <span><b>Your phone</b> is controlling this PC. Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>X</kbd> anywhere to stop it.</span>
+  <span><b id="remoteBy">Your phone</b> is controlling this PC. Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>X</kbd> anywhere to stop it.</span>
   <button id="remoteStop" class="btn danger sm">Stop</button>
 </div>
 
@@ -85,10 +85,6 @@
     <div class="brand">
       <svg class="logo"><use href="#rio-logo"/></svg><span class="wordmark">RioFlow</span>
       <button class="icon-btn" id="collapseSide" title="Hide sidebar"><svg class="ic"><use href="#i-side"/></svg></button>
-    </div>
-    <div class="mode-toggle" id="modeToggle" role="tablist" aria-label="Mode">
-      <button role="tab" data-mode="chat" title="Chat: talk with RioFlow"><svg class="ic sm"><use href="#i-chat"/></svg>Chat</button>
-      <button role="tab" data-mode="code" title="Code: RioFlow builds, runs and tests on your PC"><svg class="ic sm"><use href="#i-code"/></svg>Code</button>
     </div>
     <nav class="side-nav">
       <button class="nav-item" id="newChat"><svg class="ic"><use href="#i-plus"/></svg>New chat<kbd class="key">Ctrl N</kbd></button>
@@ -222,6 +218,7 @@
 <div id="modal" class="modal hidden"><div class="modal-card" id="modalCard"></div></div>
 <div id="toast" class="toast hidden"></div>
 <script src="js/core.js"></script>
+<script src="js/places.js"></script>
 <script src="js/markdown.js"></script>
 <script src="js/sidebar.js"></script>
 <script src="js/models.js"></script>

@@ -27,7 +27,7 @@ import uiautomation as auto
 
 from desktop.screen import Screen
 
-OWN_PID = os.getpid()
+OWN_PIDS = {os.getpid()}                     # RioFlow itself; on a laptop, also the Companion window
 INTERACTIVE = {"ButtonControl", "EditControl", "HyperlinkControl", "MenuItemControl", "ListItemControl",
                "TabItemControl", "CheckBoxControl", "RadioButtonControl", "ComboBoxControl", "TreeItemControl",
                "SplitButtonControl", "DataItemControl", "SliderControl", "SpinnerControl", "DocumentControl",
@@ -100,7 +100,7 @@ class SkyWave:
         out = []
         for w in auto.GetRootControl().GetChildren():
             try:
-                if w.ProcessId == OWN_PID or not w.Name or w.IsOffscreen or w.ClassName in ("Progman", "WorkerW"):
+                if w.ProcessId in OWN_PIDS or not w.Name or w.IsOffscreen or w.ClassName in ("Progman", "WorkerW"):
                     continue
                 r = w.BoundingRectangle
                 if r.width() < 50 or r.height() < 50:

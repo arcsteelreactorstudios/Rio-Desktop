@@ -99,7 +99,7 @@ def pick(cid: str, which: int) -> dict:
     a = job["answers"][which]
     if not a["text"].strip() or a["state"] in ("waiting", "writing"):
         raise ValueError("This answer isn't finished.")
-    chat = chats.new_chat(None, a["provider"], a["model"], a["effort"], "chat")
+    chat = chats.new_chat(None, a["provider"], a["model"], a["effort"], "code")
     now = time.time()
     chat.update(title=titles.first_line(job["text"]), titled="first", messages=[{"role": "user", "content": job["text"], "ts": now - 1},
                 {"role": "assistant", "content": a["text"], "ts": now, "by": f"{a['provider']}|{a['model']}"}])

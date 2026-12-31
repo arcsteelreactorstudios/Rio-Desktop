@@ -16,7 +16,7 @@ import time
 import uuid
 from pathlib import Path
 
-from desktop import chats, config, engine, guard, learn, notices, providers, tasks, tools, whisper
+from desktop import chats, config, engine, guard, laptops, learn, notices, providers, tasks, tools, whisper
 from desktop.chats import effort_of, load_chat, mode_of
 from desktop.compaction import for_model
 from desktop.prompts import system_prompt
@@ -85,7 +85,7 @@ def find(name: str) -> dict:
 
 def public(auto: dict) -> dict:
     study = auto["study"]
-    return {**{k: auto[k] for k in ("id", "title", "chat", "runs", "last", "mode")}, "learned": len(auto["fixes"]), "running": bool(auto["chat"]) and engine.is_active(auto["chat"]),
+    return {**{k: auto[k] for k in ("id", "title", "chat", "runs", "last", "mode")}, "computer": auto.get("computer", ""), "learned": len(auto["fixes"]), "running": bool(auto["chat"]) and engine.is_active(auto["chat"]),
             "study": study and {k: study.get(k) for k in ("state", "doing", "done", "total", "problem")}}
 
 
@@ -108,8 +108,10 @@ def _checked(spec: dict) -> dict:
     out.update({k: _text(spec[k]) for k in ("told", "steps") if k in spec})
     if "cwd" in spec:
         out["cwd"] = _text(spec["cwd"], 500)
-        if out["cwd"] and not Path(out["cwd"]).is_dir():
+        if out["cwd"] and not spec.get("computer") and not Path(out["cwd"]).is_dir():
             raise ValueError(f"folder does not exist: {out['cwd']}")
+    if "computer" in spec:
+        out["computer"] = laptops.known(spec["computer"]) if spec["computer"] else ""
     if "mode" in spec:
         out["mode"] = "chat" if spec["mode"] == "chat" else "code"
     if spec.get("provider"):
@@ -175,7 +177,14 @@ def run(aid: str, note: str = "") -> str:
             raise RuntimeError("RioFlow is still watching the video for this automation.")
         if not (auto["told"] or auto["steps"]):
             raise ValueError("This automation hasn't been taught yet.")
+        far = auto.get("computer") or ""
+        where = laptops.folder(far, auto["cwd"]) if far else ""          # says so now when that computer can't be used
         cid = tasks.chat_for(auto)
+        chat = load_chat(cid)
+        if chat.get("computer", "") != far or far and auto["cwd"] and chat["cwd"] != where:
+            if engine.is_active(cid):
+                raise RuntimeError("It is running. Stop it first.")
+            engine.change_chat(cid, {"computer": far, "cwd": where or auto["cwd"] or config.load()["default_cwd"]}, touch=False)
         n = auto["runs"] + 1
         if cid != auto["chat"]:
             _change(aid, {"chat": cid, "looked": 0})

@@ -2,7 +2,7 @@
 [Setup]
 AppId={{B0D7E0C4-93B5-4E0A-8C1C-7E6C2F1D5A90}
 AppName=RioFlow Companion
-AppVersion=1.1.0
+AppVersion=1.3.0
 AppPublisher=Arcsteel Reactor Studios
 DefaultDirName={localappdata}\Programs\Rio Companion
 DisableProgramGroupPage=yes
@@ -10,7 +10,7 @@ DisableDirPage=yes
 DisableReadyPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\Output
-OutputBaseFilename=RioFlowCompanionSetup-1.1.0
+OutputBaseFilename=RioFlowCompanionSetup-1.3.0
 SetupIconFile=..\rio.ico
 UninstallDisplayIcon={app}\RioFlow Companion.exe
 Compression=lzma2/max
@@ -24,9 +24,11 @@ MinVersion=10.0.17763
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
 
 [Files]
-Source: "..\dist\Companion\*"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\Companion\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [InstallDelete]
+; parts of an earlier version of the helper
+Type: filesandordirs; Name: "{app}\helper"
 ; what it was called before
 Type: files; Name: "{app}\Rio Companion.exe"
 Type: files; Name: "{userprograms}\Rio Companion.lnk"

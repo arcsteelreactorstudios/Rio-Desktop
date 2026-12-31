@@ -5,7 +5,7 @@ const TOOL_LANGS = { python: "Python", powershell: "PowerShell", bash: "Bash", j
 function ownToolCards() {
   const all = S.state.own_tools, here = !S.state.on_phone;
   return [el("h3", { style: "margin:20px 0 8px;font-size:14px" }, "Tools RioFlow made"),
-    all.length ? "" : el("p", { class: "muted", style: "font-size:12.5px;margin:0" }, "None yet. Ask RioFlow in Code mode, for example: “Make yourself a tool that opens ChatGPT with a question. Try it, then save it.”"),
+    all.length ? "" : el("p", { class: "muted", style: "font-size:12.5px;margin:0" }, "None yet. Ask RioFlow, for example: “Make yourself a tool that opens ChatGPT with a question. Try it, then save it.”"),
     ...all.map(t => el("div", { class: "card" }, el("div", { class: "top" }, el("span", { class: "nm" }, t.name), el("span", { class: "tag" }, TOOL_LANGS[t.language]),
       t.missing.length ? el("span", { class: "tag warn" }, "needs a key") : null, el("span", { class: "grow" }),
       here ? el("button", { class: "btn sm", onclick: () => ownToolForm(t.name) }, "Edit") : null,

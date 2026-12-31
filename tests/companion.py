@@ -1,5 +1,5 @@
 """RioFlow Companion, the real program (build it first: packaging/companion/build.py), against a made-up RioFlow with its own certificate."""
-import atexit, json, os
+import atexit, ctypes, json, os
 import subprocess
 import sys
 import threading
@@ -20,7 +20,7 @@ import uvicorn
 from fastapi.testclient import TestClient
 from playwright.sync_api import sync_playwright
 
-from desktop import config, devices, phone, providers, server
+from desktop import chats, config, devices, laptops, phone, providers, server, tools
 from desktop.mcp import HUB
 
 HUB.start_all = lambda: None
@@ -53,14 +53,32 @@ opened = []
 atexit.register(lambda: [p.kill() for p in opened if p.poll() is None])     # also when a check fails
 
 
+def top(pid, title, seconds=20):
+    """That program's window. Not through a search of the whole desktop: one busy window of another program holds that up for half a minute."""
+    u, found = ctypes.windll.user32, []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def look(h, _):
+        owner, text = ctypes.c_ulong(), ctypes.create_unicode_buffer(200)
+        u.GetWindowThreadProcessId(ctypes.c_void_p(h), ctypes.byref(owner))
+        if owner.value == pid and u.IsWindowVisible(ctypes.c_void_p(h)) and u.GetWindowTextW(ctypes.c_void_p(h), text, 200) and text.value == title:
+            found.append(h)
+        return True
+
+    end = time.time() + seconds
+    while time.time() < end:
+        u.EnumWindows(look, None)
+        if found:
+            return ui.ControlFromHandle(found[0])
+        time.sleep(.1)
+
+
 def start():
     p = subprocess.Popen([str(EXE)], env={**REAL, "RIO_COMPANION_HOME": str(H / "companion"), "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={debug}"})
     opened.append(p)
-    end = time.time() + 20
-    while time.time() < end:                                   # found too early, the window has nothing in it yet
-        w = ui.WindowControl(searchDepth=1, ProcessId=p.pid, Name="RioFlow Companion")
-        if w.Exists(1) and w.PaneControl(searchDepth=1).Exists(1):
-            return p, w
+    w = top(p.pid, "RioFlow Companion")
+    if w and w.PaneControl(searchDepth=1).Exists(8):          # found too early, the window has nothing in it yet
+        return p, w
     raise AssertionError("no window")
 
 
@@ -113,7 +131,45 @@ with sync_playwright() as p:
     two, w = start(); g = page(p)
     g.wait_for_function("typeof S !== 'undefined' && S.state", timeout=60000)
     ok("stays signed in, and doesn't ask again", len(devices.public()) == 1 and not button(w, "Yes, it's the same").Exists(1))
-    two.terminate(); two.wait(); time.sleep(1)
+
+    # ------------------------------------------------ RioFlow may work on this computer: the switch, the bar on the screen, Stop
+    lid, work = devices.public()[0]["id"], H.resolve() / "work"
+    work.mkdir()
+    allow = w.CheckBoxControl(Name="Let RioFlow work on this computer", searchDepth=8)
+    ok("off when the window opens", allow.Exists(5) and allow.GetTogglePattern().ToggleState == 0 and not laptops.public())
+
+    def switch(answer):
+        threading.Thread(target=lambda: ctypes.windll.user32.PostMessageW(allow.NativeWindowHandle, 0xF5, 0, 0)).start()      # a click on it
+        box = top(two.pid, "Let RioFlow work on this computer?", 8)
+        assert box, "no question"
+        box.ButtonControl(AutomationId=answer).GetInvokePattern().Invoke()
+
+    until = lambda f, s=25: next((True for _ in range(int(s * 10)) if f() or time.sleep(.1)), False)
+    switch("7")                                              # No
+    time.sleep(1.5); ok("No: it stays off", not laptops.public() and allow.GetTogglePattern().ToggleState == 0)
+    switch("6")                                              # Yes
+    ok("Yes: this computer is there", until(lambda: laptops.public() and laptops.public()[0]["on"]), laptops.public())
+    cid = chats.new_chat(str(work), "x", "m", computer=lid)["id"]
+    ctx = tools.ToolContext(cid, str(work), lambda ev: None, computer=lid)
+    r = tools.run(ctx, "Write", {"file_path": "a.txt", "content": "hello"})
+    ok("the built program writes a file", (work / "a.txt").exists() and (work / "a.txt").read_text() == "hello", r)
+    r = tools.run(ctx, "Bash", {"command": "echo from-here"})
+    ok("and runs a command", "from-here" in str(r[0]), r)
+    out = []
+    job = threading.Thread(target=lambda: out.append(tools.run(ctx, "Bash", {"command": f"sleep 6; echo x > '{(work / 'late.txt').as_posix()}'"}))); job.start()
+    badge = top(two.pid, "RioFlow is using this computer", 6)
+    ok("the screen says it is being used", badge)
+    if badge:
+        badge.CaptureToImage(O + "/companion-badge.png")
+    w.CaptureToImage(O + "/companion-on.png")
+    press(badge.ButtonControl(SubName="Stop", searchDepth=4) if badge else button(w, "Stop"))
+    job.join(12)
+    ok("Stop ends it at once", out and "stopped" in str(out[0][0]).lower() and until(lambda: not laptops.public()[0]["on"], 5) and allow.GetTogglePattern().ToggleState == 0, out)
+    time.sleep(6); ok("and the command never finishes", not (work / "late.txt").exists())
+    switch("6"); until(lambda: laptops.public()[0]["on"])
+    two.terminate(); two.wait()
+    ok("closing the window ends it too", until(lambda: not laptops.public()[0]["on"], 50))
+    time.sleep(2)
 # somebody else answers at the same address
 srv.should_exit = True; time.sleep(1.5)
 phone.CERT.unlink(); phone.CERT_KEY.unlink(); phone._fingerprint()

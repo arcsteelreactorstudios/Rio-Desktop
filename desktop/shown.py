@@ -74,8 +74,8 @@ def _public(cid: str, path: Path) -> dict:
 
 def in_reply(chat: dict, turn: list[dict]) -> list[dict]:
     """The files that the last text of a turn names. What show_artifact showed already is left out."""
-    if chats.owner(chat["id"]):
-        return []                                                           # an account without access to files
+    if chats.owner(chat["id"]) or chat.get("computer"):
+        return []                                                           # an account without access to files, or files of a laptop
     text = next((m["content"] for m in reversed(turn) if m["role"] == "assistant" and (m.get("content") or "").strip()), "")
     names = _named(text)
     if not names:

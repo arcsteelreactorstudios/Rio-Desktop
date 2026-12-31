@@ -31,7 +31,10 @@ async function api(path, { method = "GET", body, wait = method === "GET" ? 60000
     method, headers: { "X-Rio-Token": TOKEN, "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body), signal: wait ? AbortSignal.timeout(wait) : undefined,
   }).catch(() => { throw new Error("RioFlow on the PC didn't answer"); });
-  const j = await r.json().catch(() => ({}));
+  const j = await r.json().catch(() => {                                       // the connection ended in the middle of the answer
+    if (r.ok) throw new Error("RioFlow on the PC didn't answer");
+    return {};
+  });
   if (r.status === 401 && localStorage.getItem("rio_key")) {                  // the user removed this computer
     localStorage.removeItem("rio_key"); sessionStorage.removeItem("rio_t"); location.reload();
   }
@@ -60,11 +63,6 @@ const S = {
   cards: {},                         // tool call id -> card element
   aiBody: null, aiText: null,        // the assistant bubble being streamed
   pane: null, tab: "env",
-  mode: null,                        // "chat" or "code"; starts as the mode open when the app last closed
-};
-const MODE_TEXT = {
-  chat: { greet: "What's on your mind", input: "Chat with RioFlow…", hint: "Chat mode: ask, explore and look things up. When you want something built, RioFlow will offer to switch to Code." },
-  code: { greet: "What are we building", input: "Give RioFlow a job: build, fix, run, test…", hint: "Code mode: RioFlow writes, runs and tests code in your work folder, asking before it changes anything." },
 };
 const target = () => S.chat || S.draft;
 

@@ -1,5 +1,5 @@
 "use strict";
-/* The chat list, Chat / Code mode, renaming and deleting. */
+/* The chat list, renaming and deleting. */
 
 // ------------------------------------------------------------------ boot and polling
 let drawn = "", missed = 0;
@@ -14,12 +14,12 @@ async function refreshState() {
   if (open && open.title !== S.chat.title && document.activeElement !== $("#chatTitle")) { S.chat.title = open.title; $("#chatTitle").textContent = open.title; }
   document.body.classList.toggle("member", isMember());
   if (!S.draft.model) Object.assign(S.draft, st.default_model);
-  if (!S.draft.cwd) S.draft.cwd = st.settings.default_cwd;
+  if (!S.draft.cwd && !S.draft.computer) S.draft.cwd = st.settings.default_cwd;
   if (!S.draft.effort) S.draft.effort = st.settings.effort;
   const name = st.settings.user_name || "";
-  if (!S.mode) applyMode(st.settings.mode === "code" ? "code" : "chat");
-  $("#greeting").textContent = `${MODE_TEXT[S.mode].greet}${name ? ", " + name : ""}?`;
+  $("#greeting").textContent = `What's on your mind${name ? ", " + name : ""}?`;
   askHint();
+  $("#homeHint").textContent = isMember() ? "Ask, explore and look things up. Only you see your chats." : "Ask, look things up, or have something built. Each project gets its own folder in Documents.";
   $("#userName").textContent = name || "You";
   $("#avatar").textContent = (name || "Y")[0].toUpperCase();
   if (S.chat && S.pane === "env") await refreshDetails();
@@ -62,13 +62,9 @@ function ago(sec) {
   return s < 90 ? "now" : s < 3600 ? `${Math.round(s / 60)}m` : s < 86400 ? `${Math.round(s / 3600)}h` : s < 86400 * 30 ? `${Math.round(s / 86400)}d` : new Date(sec * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 function renderSidebar() {
-  for (const b of $$("#modeToggle button")) {                // a chat of the other mode that needs you, or is working
-    const there = (S.state?.chats || []).filter(c => (c.mode || "code") === b.dataset.mode && b.dataset.mode !== S.mode);
-    b.classList.toggle("needs-you", there.some(c => c.waiting)); b.classList.toggle("busy", there.some(c => c.active));
-  }
   const q = $("#search").value.trim().toLowerCase();
   const list = $("#chatList"); list.textContent = "";
-  const chats = (S.state?.chats || []).filter(c => (c.mode || "code") === S.mode && (!q || c.title.toLowerCase().includes(q) || c.cwd.toLowerCase().includes(q) || (found.q === q && found.text[c.id])));
+  const chats = (S.state?.chats || []).filter(c => !q || c.title.toLowerCase().includes(q) || c.cwd.toLowerCase().includes(q) || (found.q === q && found.text[c.id]));
   for (const g of chatGroups(chats)) {
     const shut = g.own && !q && folded[g.key], sign = g.icon ? icon(g.icon, "ic sm") : null;
     const box = el("div", { class: "group" }, g.own ? el("button", { class: "group-name", "aria-expanded": String(!shut), onclick: () => foldGroup(g.key) }, sign, g.name, el("span", { class: "g-n" }, g.chats.length)) : el("div", { class: "group-name", title: g.title }, sign, g.name));
@@ -92,29 +88,10 @@ $("#search").addEventListener("input", () => {
   }, 300);
 });
 
-// ------------------------------------------------------------------ Chat / Code mode
+// ------------------------------------------------------------------ the message box, new chats, the list on small screens
 function askHint() {                                          // what the empty message box says
-  $("#input").placeholder = S.research ? (narrow.matches ? "What should RioFlow find out?" : "What should RioFlow find out? Add a screenshot to find a website…") : MODE_TEXT[S.mode].input.replace("RioFlow", S.state?.name || "RioFlow");
+  $("#input").placeholder = S.research ? (narrow.matches ? "What should RioFlow find out?" : "What should RioFlow find out? Add a screenshot to find a website…") : `Ask ${S.state?.name || "RioFlow"} anything, or give it a job…`;
 }
-function applyMode(mode) {
-  if (isMember()) mode = "chat";
-  S.mode = mode;
-  document.body.classList.toggle("mode-chat", mode === "chat");
-  $$("#modeToggle button").forEach(b => { const on = b.dataset.mode === mode; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
-  askHint();
-  $("#homeHint").textContent = isMember() ? "Ask, explore and look things up. Only you see your chats." : MODE_TEXT[mode].hint;
-  $(".side-label").textContent = mode === "chat" ? "Chats" : "Projects";
-  if (mode === "chat") closePane();
-}
-async function setMode(mode, { home = true } = {}) {
-  if (mode === S.mode) return;
-  applyMode(mode);
-  api("/settings", { method: "PATCH", body: { mode } }).catch(() => { });   // reopen in this mode next time
-  if (home) goHome();
-  await refreshState();
-  if (mode === "code" && innerWidth >= 1100 && !S.pane) openPane("env");
-}
-$$("#modeToggle button").forEach(b => (b.onclick = () => { setMode(b.dataset.mode); if (narrow.matches) showSide(true); }));   // on a phone the list stays: the next tap is a chat in it
 $("#newChat").onclick = () => goHome();
 function showSide(on) { $("#app").classList.toggle("side-hidden", !on); $("#expandSide").classList.toggle("hidden", on); }
 $("#collapseSide").onclick = () => showSide(false);

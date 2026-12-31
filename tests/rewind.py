@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw, ImageFont
 
 import agent.tools as base
-from desktop import chats, config, engine, learn, people, providers, research, server, tools, undo
+from desktop import chats, config, engine, hands, learn, people, providers, research, server, tools, undo
 from desktop.mcp import HUB
 
 HUB.start_all = lambda: None
@@ -170,7 +170,7 @@ fact = next((p for p in d["pages"] if p["url"].endswith("/fact")), {"passages": 
 ok("finds the fitting part of a long page, with its date", "412 metres" in " ".join(fact["passages"]) and fact.get("date") == "2026-03-04", d)
 ok("reads a page that only a browser shows", any("two rail tracks" in " ".join(p["passages"]) for p in d["pages"]), [p["url"] for p in d["pages"]])
 ok("says what it couldn't read", [u.rsplit("/", 1)[1] for u in d["could_not_read"]] == ["gone"], d["could_not_read"])
-ok("fits in one tool answer", len(json.dumps(d)) < tools.MAX_OUT)
+ok("fits in one tool answer", len(json.dumps(d)) < hands.MAX_OUT)
 
 im = Image.new("RGB", (1100, 560), "white"); dr = ImageDraw.Draw(im)
 font = lambda n: ImageFont.truetype("C:/Windows/Fonts/segoeui.ttf", n)

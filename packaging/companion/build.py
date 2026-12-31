@@ -1,7 +1,8 @@
-"""Build RioFlow Companion (RioFlow on another Windows computer): packaging/dist/Companion. Uses the C# compiler that is part of Windows.
+"""Build RioFlow Companion (RioFlow on another Windows computer): packaging/dist/Companion. Uses the C# compiler that is part of Windows,
+and PyInstaller for the helper that works on that computer when its user allows it (helper.py).
 
     .venv/Scripts/python packaging/companion/build.py
-    ISCC.exe packaging/companion/companion.iss          # its installer: packaging/Output/RioFlowCompanionSetup-1.1.0.exe
+    ISCC.exe packaging/companion/companion.iss          # its installer: packaging/Output/RioFlowCompanionSetup-1.3.0.exe
 """
 import os
 import shutil
@@ -26,6 +27,8 @@ shutil.copy(LIB / "runtimes" / "win-x64" / "native" / "WebView2Loader.dll", OUT)
                                   + (HERE.parent / "licences" / "WebView2.txt").read_text(encoding="utf-8"), encoding="utf-8")
 r = subprocess.run([Path(os.environ["WINDIR"]) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe", "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
                     "/utf8output", "/codepage:65001", f"/out:{OUT / 'RioFlow Companion.exe'}", f"/win32icon:{HERE.parent / 'rio.ico'}", f"/win32manifest:{HERE / 'app.manifest'}",
-                    *(f"/reference:{OUT / n}" for n in NAMES), HERE / "Companion.cs"], capture_output=True, text=True, encoding="utf-8")
+                    *(f"/reference:{OUT / n}" for n in NAMES), "/reference:System.Web.Extensions.dll", HERE / "Companion.cs"], capture_output=True, text=True, encoding="utf-8")
 print(r.stdout + r.stderr, end="")
-sys.exit(r.returncode)
+if r.returncode:
+    sys.exit(r.returncode)
+sys.exit(subprocess.run([sys.executable, "-m", "PyInstaller", HERE / "helper.spec", "--noconfirm", "--distpath", OUT, "--workpath", HERE.parent / "build" / "companion"]).returncode)

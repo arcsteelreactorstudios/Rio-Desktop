@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import threading
 import time
 import webbrowser
 from pathlib import Path
@@ -9,7 +10,7 @@ from pathlib import Path
 from fastapi import APIRouter, Body, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from desktop import catalogue, chats, config, devices, engine, identity, local_server, mail, meeting, memory, notices, own_tools, people, phone, pictures, providers, quick, share, skills, smart_home, startup, tasks, voice
+from desktop import catalogue, chats, config, devices, engine, identity, local_server, mail, meeting, memory, notices, own_tools, people, phone, pictures, providers, quick, share, skills, smart_home, startup, tasks, updates, voice
 from desktop.kalibridge import KALI
 from desktop.mcp import HUB
 from desktop.remote import REMOTE
@@ -230,9 +231,9 @@ def patch_settings(request: Request, changes: dict = Body(...)):
         people.set_prefs(who, changes)
         return people.prefs(who)
     allowed = {"permission_mode", "always_allow", "default_cwd", "use_claude_desktop_mcp", "rio_server_url",
-               "rio_context", "user_name", "instructions", "effort", "mode", "rio_device",
+               "rio_context", "user_name", "instructions", "effort", "rio_device",
                "injection_guard", "kalibridge_offer", "remote_control", "start_with_windows", "start_model",
-               "start_kalibridge", "learn", "helper_model", "expert_model", "watch_pc", "voice", "quick_ask"}
+               "start_kalibridge", "auto_update", "learn", "helper_model", "expert_model", "watch_pc", "voice", "quick_ask"}
     bad = set(changes) - allowed
     if bad:
         raise ValueError(f"unknown settings: {sorted(bad)}")
@@ -240,11 +241,9 @@ def patch_settings(request: Request, changes: dict = Body(...)):
         raise ValueError("permission_mode must be ask or auto")
     if changes.get("voice", "F1") not in voice.NAMES:
         raise ValueError("There is no such voice")
-    if changes.get("mode") not in (None, "chat", "code"):
-        raise ValueError("mode must be chat or code")
     if changes.get("rio_device") not in (None, "auto", "gpu", "cpu"):
         raise ValueError("rio_device must be auto, gpu or cpu")
-    for k in ("injection_guard", "remote_control", "start_with_windows", "start_model", "start_kalibridge", "learn", "watch_pc", "quick_ask",
+    for k in ("injection_guard", "remote_control", "start_with_windows", "start_model", "start_kalibridge", "auto_update", "learn", "watch_pc", "quick_ask",
               "use_claude_desktop_mcp"):
         if not isinstance(changes.get(k, False), bool):
             raise ValueError(f"{k} must be true or false")
@@ -277,6 +276,24 @@ def patch_settings(request: Request, changes: dict = Body(...)):
             and RUNTIME.status["state"] != "idle":            # not loaded: the next start uses the new settings
         runtime_retry()
     return after
+
+
+# =========================================================================== updates
+@routes.get("/api/updates")
+def update_status():
+    return updates.public()
+
+
+@routes.post("/api/updates/check")
+def update_check():
+    threading.Thread(target=updates.check, daemon=True, name="update-check").start()
+    return {"ok": True}
+
+
+@routes.post("/api/updates/install")
+def update_install():
+    updates.install()
+    return updates.public()
 
 
 # =========================================================================== providers (BYOK)

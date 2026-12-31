@@ -25,7 +25,7 @@ IDLE = 60
 
 class Remote:
     def __init__(self):
-        self.on = False
+        self.on, self.by = False, ""              # by: whose screen it is shown on
         self.seen = 0.0
         self.held: set[str] = set()                # mouse buttons that are down
         self.lock = threading.Lock()               # one input at a time
@@ -34,10 +34,10 @@ class Remote:
         self.fresh = threading.Condition()         # told about each new picture
         self.shot, self.want, self.shooting, self.blocked = None, (1280, 55), False, False
 
-    def start(self):
+    def start(self, by: str = "Your phone"):
         if not config.load()["remote_control"]:
             raise RuntimeError("Remote control is switched off in RioFlow's settings on the PC.")
-        self.on, self.seen = True, time.time()
+        self.on, self.seen, self.by = True, time.time(), by
         threading.Thread(target=self._timeout, daemon=True, name="remote-timeout").start()
 
     def stop(self):

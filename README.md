@@ -1,6 +1,6 @@
 # RioFlow
 
-An AI assistant for Windows that runs on your own PC. It chats, writes and runs code, uses a browser, researches the web and
+An AI assistant for Windows that runs on your own PC. It talks, writes and runs code, uses a browser, researches the web and
 can be used from your phone. You choose the AI model: a free one from Hugging Face, another local one, or a service you have an API key for.
 
 *Made by Arcsteel Reactor Studios.* *It was called Rio before version 1.0.35. Some file and folder names still say Rio, so that updates keep working.*
@@ -9,7 +9,8 @@ can be used from your phone. You choose the AI model: a free one from Hugging Fa
 
 ## What it does
 
-- **Chat and Code modes.** In Code mode RioFlow reads and edits files, runs commands, keeps a task list and starts helpers that work side by side.
+- **Chats that do the work.** RioFlow reads and edits files, runs commands, keeps a task list and starts helpers that work side by side. A new project gets
+  a folder of its own in Documents.
 - **Any model.** Choose one from Hugging Face when RioFlow first opens; it runs on your PC with llama.cpp. You can also connect Ollama, LM Studio or another
   OpenAI-compatible server, or use keys for OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral, DeepSeek or xAI.
 - **Deep research.** Many searches at once, pages compared, sources linked. Add a screenshot of a website and RioFlow looks for the site it shows.
@@ -33,7 +34,9 @@ can be used from your phone. You choose the AI model: a free one from Hugging Fa
 - **PC check and smart home.** It can look for crashes, driver errors and full drives, and use WLED, Shelly, Tasmota, Philips Hue, Roku and Home Assistant
   devices that you connect.
 - **Memory and voice.** It remembers things between chats, and can talk with you using voices that run on the PC.
-- **Phone and laptop.** An Android app, RioFlow Companion for Windows laptops and a web page show the same chats. Other people can have their own account on your PC.
+- **Phone and laptop.** An Android app, RioFlow Companion for Windows laptops and a web page show the same chats. RioFlow can also
+  work on that laptop instead of the PC, once you switch it on there. Other people can have their own account on your PC.
+- **Updates itself.** RioFlow and the Companion install new releases from this page. Only releases signed by the maker are accepted, and you can switch it off.
 - **KaliBridge** (optional). A Kali Linux computer in Docker for RioFlow. Only use it on systems you own or are allowed to test.
 
 ## Install it
@@ -49,7 +52,10 @@ Get the files from the [Releases page](../../releases/latest):
 Windows may warn that the publisher is unknown, because the installers aren't signed.
 
 **Laptop:** on the PC, open RioFlow's settings, then Advanced, and press "Connect a computer". Type the address it shows in RioFlow Companion,
-compare the safety code, and sign in with the other code.
+compare the safety code, and sign in with the other code. To let RioFlow work on the laptop, tick "Let RioFlow work on this computer" at the bottom of that window.
+
+**Updates:** from version 1.0.43 on, RioFlow looks for new releases every few hours and installs them when nothing is running and you are away. The Companion
+installs them when its window is closed. Older versions have to be updated by hand once. `update.signed` on the Releases page is for the apps, not for you.
 
 **Phone:** the first time, plug the phone into the PC with USB debugging on and connect it in RioFlow's settings. That installs the app and
 links it to your PC. The APK alone can't do the linking.

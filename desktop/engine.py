@@ -15,7 +15,7 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
-from desktop import chats, compaction, config, guard, identity, learn, local_server, people, providers, shown, titles, tools, undo
+from desktop import chats, compaction, config, guard, identity, laptops, learn, local_server, people, providers, shown, titles, tools, undo
 from desktop.chats import (EFFORTS, effort_of, load_chat, mode_of, new_chat, parse_args, repair, save_chat, save_picture,
                            unanswered)
 from desktop.compaction import context_of, for_model, is_full, shrink, too_long
@@ -24,14 +24,18 @@ from desktop.prompts import RESEARCH_NOTE, VOICE_NOTE, system_prompt
 from desktop.skywave import SKY
 
 
+_changing = threading.Lock()
+
+
 def change_chat(cid: str, changes: dict, touch: bool = True) -> dict:
     """Save changes the user made, also into the copy a running reply works on: its next save would undo them."""
-    run = RUNS.get(cid)
-    if run and not run.done and run.chat is not None:
-        run.chat.update(changes)
-    chat = load_chat(cid)
-    chat.update(changes)
-    save_chat(chat, touch)
+    with _changing:                          # two at once, such as a new name and another folder, must not undo each other
+        run = RUNS.get(cid)
+        if run and not run.done and run.chat is not None:
+            run.chat.update(changes)
+        chat = load_chat(cid)
+        chat.update(changes)
+        save_chat(chat, touch)
     return chat
 
 
@@ -100,8 +104,18 @@ def delete_chat(cid: str):
     chats.remove_chat(cid)
 
 
+def start_skywave(cid: str):
+    lid = load_chat(cid).get("computer", "")
+    if SKY.active_chat and SKY.active_chat != cid:
+        stop_skywave()
+    if lid:
+        laptops.sky(lid, True)
+    SKY.on(cid)
+
+
 def stop_skywave():
     cid = SKY.active_chat
+    laptops.sky("", False)
     SKY.off()
     if cid and cid in RUNS:
         RUNS[cid].emit({"type": "skywave", "on": False})
@@ -184,7 +198,7 @@ class Run:
         box = self._wait({"type": "question", "questions": questions})
         return box["decision"], box["answers"]
 
-    def ask(self, call_id: str, name: str, args: dict, cwd: str, who: str = "", must: str = "") -> str:
+    def ask(self, call_id: str, name: str, args: dict, cwd: str, who: str = "", must: str = "", computer: str = "") -> str:
         """must: why this one always needs the user, even in Auto mode."""
         s = config.load()
         warn = ""
@@ -195,7 +209,7 @@ class Run:
                 name in s["always_allow"] or (s["permission_mode"] == "auto" and not HUB.asks(name))):
             return "allow"
         box = self._wait({"type": "approval", "call_id": call_id, "name": name, "who": who, "warning": warn,
-                          "must": must, **tools.describe(name, args, cwd)})
+                          "must": must, "computer": laptops.name(computer) if computer else "", **tools.describe(name, args, cwd, computer)})
         if box["decision"] == "always" and not warn and not must and not chats.owner(self.chat_id):     # the setting is the admin's
             s = config.load()
             if name not in s["always_allow"]:
@@ -249,7 +263,7 @@ def message_needs_user(sender: dict, args: dict) -> str:
     except ValueError:
         return ""                                            # the tool itself reports it
     if mode_of(sender) == "chat" and to["mode"] == "code":
-        return "That chat is in Code mode, so it can change files and run commands."
+        return "That chat can change files and run commands, and this one can't."
     if to["provider"] in config.IN_RIO and (sender["provider"], sender["model"]) != (to["provider"], to["model"]) \
             and not providers.RUNTIME.holds(to["model"]):
         if to["provider"] == config.DOWNLOADS_ID or sender["provider"] in config.IN_RIO:
@@ -342,7 +356,7 @@ def start_helper(parent_id: str, label: str, prompt: str) -> str:
             raise ValueError(f"{HELPERS} background agents are working already. Wait for a report first.")
         parent = load_chat(parent_id)
         chat = new_chat(parent["cwd"], **helper_model(parent), effort=parent.get("effort"), mode="code")
-        chat.update(title=f"Helper: {label}"[:60], helper_of=parent_id)
+        chat.update(title=f"Helper: {label}"[:60], helper_of=parent_id, computer=parent.get("computer", ""))
         save_chat(chat)
         start_run(chat["id"], peer={"id": uuid.uuid4().hex[:10], "text": prompt, "from": {"id": parent_id, "title": label[:120], "kind": "helper"}})
     return chat["id"]
@@ -666,26 +680,17 @@ def _agent_loop(run: Run, chat: dict, messages: list[dict], sub_agent: bool = Fa
     def emit(ev):
         if ev["type"] == "todos" and not sub_agent:
             chat["todos"] = ev["todos"]
+        if ev["type"] == "folder":
+            chat["cwd"] = ev["cwd"]
         if ev["type"] == "next":
             chat["next"] = ev["next"]
         run.emit(ev)
 
-    moved = threading.Event()                # this chat's work went to a Code chat
-
-    def handoff(title: str, brief: str) -> str:
-        code = new_chat(None, chat["provider"], chat["model"], chat.get("effort"), "code")
-        code["title"] = (title or "").strip()[:60] or "New chat"
-        save_chat(code)
-        start_run(code["id"], brief)
-        moved.set()
-        return code["id"]
-
     mode = mode_of(chat)
     helper = sub_agent or bool(chat.get("helper_of"))        # works alone: fewer tools, a step limit, and a report at the end
-    ctx = tools.ToolContext(chat_id=chat["id"], cwd=chat["cwd"], emit=emit, stopped=run.cancel.is_set,
+    ctx = tools.ToolContext(chat_id=chat["id"], cwd=chat["cwd"], computer=chat.get("computer", ""), emit=emit, stopped=run.cancel.is_set,
                             run_subagent=None if helper or mode == "chat" else subagent, shells=run.shells,
-                            ask_user=None if helper else run.question,
-                            handoff=handoff if mode == "chat" and not sub_agent else None)
+                            ask_user=None if helper else run.question)
     can_compact = True                       # by itself; off once it failed or had nothing left to shorten
 
     def compact(least: float) -> bool:
@@ -765,11 +770,13 @@ def _agent_loop(run: Run, chat: dict, messages: list[dict], sub_agent: bool = Fa
         def work(cid, name, args):
             if not tools.allowed(chat["id"], name):          # before anything about it is shown for approval
                 return json.dumps({"error": f"{name} isn't available in this account."}), True
+            if wrong := tools.misplaced(ctx, name, args):
+                return json.dumps({"error": wrong}), True
             guarded = config.load()["injection_guard"]
             if tools.needs_approval(name) or (guarded and run.taint and guard.gated(name)):
                 must = (message_needs_user(chat, args) if name == "message_chat"
                         else identity.asks_first(name, HUB.route(name) is not None))
-                decision = run.ask(cid, name, args, chat["cwd"], label, must)
+                decision = run.ask(cid, name, args, chat["cwd"], label, must, ctx.computer if name in laptops.FAR or name == "request_sky_wave" else "")
                 if decision == "deny":
                     return json.dumps({"error": "The user denied this action."}), True
             if run.cancel.is_set():
@@ -825,14 +832,8 @@ def _agent_loop(run: Run, chat: dict, messages: list[dict], sub_agent: bool = Fa
             for item, res in zip(parsed[i:j], pool.map(one, parsed[i:j])):
                 record(*res, item[0]["function"]["name"] + json.dumps(item[1], sort_keys=True))
             i = j
-        if moved.is_set():                   # nothing left to say here: leave the model to the Code chat
-            final = "I've moved this to Code mode and started on it there."
-            run.emit({"type": "token", "text": final})
-            messages.append({"role": "assistant", "content": final, "ts": time.time()})
         if not sub_agent:
             save_chat(chat)
-        if moved.is_set():
-            break
     pool.shutdown(wait=False)
     return final
 

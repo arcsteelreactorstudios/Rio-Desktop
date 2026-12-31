@@ -1,13 +1,14 @@
 """The API of the live pictures: RioFlow's browser, Sky Wave, and the phone's remote control."""
 from __future__ import annotations
 
+import re
 import time
 import webbrowser
 
 from fastapi import APIRouter, Body, Request
 from fastapi.responses import Response, StreamingResponse
 
-from desktop import engine
+from desktop import chats, devices, engine, laptops
 from desktop.browser import BROWSER
 from desktop.remote import REMOTE
 from desktop.skywave import SKY
@@ -70,10 +71,17 @@ def browser_outside(request: Request, body: dict = Body(...)):
 
 # =========================================================================== Sky Wave pane
 @routes.get("/api/skywave/stream")
-def skywave_stream():
+def skywave_stream(chat: str = ""):
+    """chat: the one on the page. A laptop's screen only shows while Sky Wave is on for it."""
     def frames():
+        there = chat and chats.load_chat(chat).get("computer")
         while True:
-            yield SKY.frame()
+            try:
+                far = laptops.sky_on()
+                if far or not there:
+                    yield laptops.frame(far) if far else SKY.frame()
+            except RuntimeError:                # the laptop is away: its last picture stays
+                pass
             time.sleep(0.6 if SKY.active_chat else 2.0)
     return _mjpeg(frames)
 
@@ -86,8 +94,10 @@ def skywave_stop():
 
 # =========================================================================== remote control (the user, from the phone)
 @routes.post("/api/remote/start")
-def remote_start():
-    REMOTE.start()
+def remote_start(request: Request):
+    name = next((d["name"] for d in devices.public() if d["id"] == request.state.device), "")
+    phone = not name or re.search(r"Android|iPhone|iPad|Mobile", request.headers.get("user-agent", ""))
+    REMOTE.start("Your phone" if phone else f"Your computer “{name}”")
     return {"on": True}
 
 

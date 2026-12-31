@@ -39,7 +39,7 @@ const TOOL_LABEL = {
   schedule_task: "Schedule task", list_tasks: "Scheduled tasks", delete_task: "Delete task", wake_me: "Wake up later", stop_agent: "Stop a helper", show_artifact: "Show", show_3d: "Show in 3D", make_picture: "Make a picture", ask_model: "Ask another model", check_pc: "Check the PC", smart_device: "Smart home", notify_user: "Message you",
   email_search: "Search email", email_read: "Read email", email_send: "Send email", browser_navigate: "Browse", browser_snapshot: "Look at page", browser_click: "Click",
   browser_type: "Type", browser_press_key: "Press key", browser_scroll: "Scroll", browser_read_text: "Read page",
-  request_sky_wave: "Sky Wave", request_code_mode: "Switch to Code mode", desktop_snapshot: "Look at window", desktop_click: "Click", desktop_type: "Type",
+  request_sky_wave: "Sky Wave", start_project: "New project folder", desktop_snapshot: "Look at window", desktop_click: "Click", desktop_type: "Type",
   desktop_press_keys: "Keys", desktop_scroll: "Scroll", desktop_focus_window: "Switch window", launch_app: "Launch app",
   get_current_datetime: "Date & time", get_weather: "Weather", calculator: "Calculate", save_memory: "Remember",
   recall_memory: "Recall", forget_memory: "Forget", update_identity: "Update identity",
@@ -86,7 +86,6 @@ function category(n) {
   if (n.startsWith("browser_")) return "browser";
   if (n.startsWith("desktop_") || n === "launch_app" || n === "request_sky_wave") return "sky";
   if (n === "TodoWrite") return "plan";
-  if (n === "request_code_mode") return "handoff";
   if (n === "AskUserQuestion") return "ask";
   if (n === "NextStep") return "next";
   if (n === "Agent") return "agent";
@@ -95,6 +94,7 @@ function category(n) {
   if (n === "recall_memory") return "recall";
   if (n.startsWith("email_")) return n === "email_send" ? "mailed" : "mail";
   if (n === "Skill") return "skill";
+  if (n === "start_project") return "project";
   if (n === "save_skill") return "newskill";
   if (n === "save_tool") return "newtool";
   if (n === "own_tool") return "owntool";
@@ -134,7 +134,6 @@ function pastSummary(calls) {
       case "browser": return "used the browser";
       case "sky": return "used apps with Sky Wave";
       case "plan": return "updated the plan";
-      case "handoff": return "moved this to Code mode";
       case "ask": return "asked you";
       case "next": return "summed up";
       case "agent": return `ran ${plural(n, "a sub-agent", "sub-agents")}`;
@@ -144,6 +143,7 @@ function pastSummary(calls) {
       case "mail": return "checked your email";
       case "mailed": return `sent ${plural(n, "an email", "emails")}`;
       case "skill": return "read a skill";
+      case "project": return `made the folder “${cs[0].args.name || "for the project"}”`;
       case "newskill": return "saved a skill";
       case "expert": return "asked another model";
       case "pc": return "checked the PC";
@@ -181,10 +181,10 @@ function nowDoing(c) {
     case "sky": return "Using Sky Wave";
     case "agent": return `Sub-agent: ${a.description || "working"}`;
     case "plan": return "Updating the plan";
+    case "project": return `Making the folder “${a.name || ""}”`;
     case "newtool": return `Making and testing the tool “${a.name || ""}”`;
     case "owntool": return `Using its tool “${a.tool || ""}”`;
     case "show": return `Making “${a.title || "something"}” to show you`;
-    case "handoff": return "Asking to switch to Code mode";
     case "ask": return "Asking you";
     case "next": return "Summing up";
     default: return `${labelOf(c.name)}…`;
@@ -306,8 +306,7 @@ function renderPlan(todos) {
 
 // ------------------------------------------------------------------ approvals
 function approvalTitle(ev, c) {
-  if (ev.skywave) return "Let RioFlow control your PC with Sky Wave?";
-  if (ev.codemode) return "Switch to Code mode for this?";
+  if (ev.skywave) return `Let RioFlow control ${ev.computer || "your PC"} with Sky Wave?`;
   const a = c?.args || {}, f = base(a.file_path || "");
   const what = {
     Write: `write ${f}`, Edit: `edit ${f}`, Bash: "run this command", PowerShell: "run this PowerShell command",
@@ -315,7 +314,7 @@ function approvalTitle(ev, c) {
     save_memory: "remember this", forget_memory: "forget this", launch_app: `open ${a.app || "an app"}`, message_chat: "send a message to another chat", email_send: "send this email", start_plan: "start this plan", write_note: "write this note", switch_surveillance: a.on ? "switch surveillance on" : "switch surveillance off", camera_look: "look through your camera", schedule_task: "do this by itself later", save_automation: "save this automation", ask_model: "ask another model this", make_picture: "make this picture", smart_device: "use a smart device", run_automation: `run the automation “${a.automation}”`, automation_learned: "keep this for next time", delete_task: "delete this scheduled task", save_skill: "save this skill", save_tool: "test this tool and keep it", own_tool: `use its own tool “${a.tool}”`, web_search: "search the web",
     WebFetch: "read this web page", browser_navigate: "open this page", browser_click: "click in the browser", browser_type: "type in the browser",
   }[ev.name];
-  return `Allow RioFlow to ${what || "use " + labelOf(ev.name)}?` + (ev.who ? ` (sub-agent “${ev.who}”)` : "");
+  return `Allow RioFlow to ${what || "use " + labelOf(ev.name)}${ev.computer ? ` on ${ev.computer}` : ""}?` + (ev.who ? ` (sub-agent “${ev.who}”)` : "");
 }
 function codeView(ev) {
   const rows = [];
@@ -338,22 +337,20 @@ function approvalCard(ev) {
   const a = c?.args || {};
   const parts = [el("div", { class: "ap-title" }, approvalTitle(ev, c))];
   if (ev.warning) parts.push(el("div", { class: "ap-warn" }, icon("i-shield", "ic sm"), el("span", {}, ev.warning)));
-  else if (ev.codemode) parts.push(el("div", { class: "ap-hint" }, "RioFlow will open a Code chat and start on this brief. You can edit or stop it there."));
   else if (ev.must) parts.push(el("div", { class: "ap-hint" }, ev.must));
   else if (!ev.skywave) parts.push(el("div", { class: "ap-hint" }, `“Always allow” stops RioFlow asking before ${labelOf(ev.name)} in every chat.`));
   if (a.file_path) {
     const full = /^([a-z]:|[\\/])/i.test(a.file_path) ? a.file_path : `${S.chat.cwd.replace(/[\\/]+$/, "")}\\${a.file_path}`;
     const b = base(full);
     parts.push(el("div", { class: "ap-path" }, el("span", { class: "dir" }, full.slice(0, full.length - b.length)), el("b", {}, b)));
-  } else if (ev.skywave || ev.codemode || !ev.detail || ev.summary.toLowerCase() !== (a.description || "").toLowerCase()) parts.push(el("div", { class: "ap-sum" }, ev.summary));
-  if (ev.codemode) { const brief = el("div", { class: "md ap-brief" }); brief.innerHTML = md(ev.detail); parts.push(brief); }
+  } else if (ev.skywave || !ev.detail || ev.summary.toLowerCase() !== (a.description || "").toLowerCase()) parts.push(el("div", { class: "ap-sum" }, ev.summary));
   else if (ev.detail) parts.push(codeView(ev));
   const box = el("div", { class: "approval", "data-aid": ev.approval_id });
   const btn = (label, decision, cls = "btn") => el("button", { class: cls, onclick: () => decide(ev, decision, box) }, label);
-  const special = ev.skywave || ev.codemode;
-  const acts = [btn(ev.codemode ? "Stay in Chat" : ev.skywave ? "Not now" : "Deny", "deny")];
+  const special = ev.skywave;
+  const acts = [btn(ev.skywave ? "Not now" : "Deny", "deny")];
   if (!special && !ev.warning && !ev.must) acts.push(btn("Always allow", "always"));
-  acts.push(btn(ev.codemode ? "Switch to Code" : ev.skywave ? "Allow Sky Wave" : "Allow", "allow", "btn primary"));
+  acts.push(btn(ev.skywave ? "Allow Sky Wave" : "Allow", "allow", "btn primary"));
   box.append(el("div", { class: "needs" }, el("span", { class: "pulse" }), "Needs your input"),
     el("div", { class: "ap-card" + (special ? " sky" : "") + (ev.warning ? " warn" : "") }, ...parts, el("div", { class: "acts" }, acts)));
   box._title = approvalTitle(ev, c); box._call = ev.call_id;

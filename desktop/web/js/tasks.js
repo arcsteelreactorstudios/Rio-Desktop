@@ -51,11 +51,12 @@ function taskForm(t, auto) {                                  // auto: the autom
   const app = el("input", { type: "text", value: t?.app || "", placeholder: "steam.exe" });
   const folder = el("input", { type: "text", value: t?.folder || "", placeholder: "C:\\Users\\you\\Downloads", spellcheck: "false" });
   const days = Object.entries(DAY_NAMES).map(([k, v]) => { const c = el("input", { type: "checkbox", value: k }); c.checked = !!t?.days?.includes(k); return el("label", { class: "check day" }, c, v); });
-  const code = el("input", { type: "checkbox" }); code.checked = t ? t.mode === "code" : S.mode === "code";
+  const code = el("input", { type: "checkbox" }); code.checked = t ? t.mode === "code" : true;
   const cwd = el("input", { type: "text", value: t?.cwd || S.chat?.cwd || S.draft.cwd || "" });
-  const rows = { date: field("Date", date), time: field("Time", time), days: field("Days", el("div", { class: "days" }, days)), hours: field("Hours between", hours, "0.5 is every 30 minutes."), app: field("Program", app, "Its file name. Task Manager > Details shows it."), folder: field("Folder to watch", folder, "RioFlow is told the names of the new files. Give it Code mode if it should do something with them."), cwd: field("Working folder", cwd) };
+  const place = placePick(t ? t.computer : target().computer); place.onchange = () => { cwd.value = place.value ? "" : S.state.settings.default_cwd; };
+  const rows = { place: placeField(place), date: field("Date", date), time: field("Time", time), days: field("Days", el("div", { class: "days" }, days)), hours: field("Hours between", hours, "0.5 is every 30 minutes."), app: field("Program", app, "Its file name. Task Manager > Details shows it."), folder: field("Folder to watch", folder, "RioFlow is told the names of the new files. Give it Code mode if it should do something with them."), cwd: field("Working folder", cwd) };
   const sync = () => {
-    const r = repeat.value, on = { date: r === "once", time: !["hours", "app", "folder"].includes(r), app: r === "app", folder: r === "folder", days: r === "weekly", hours: r === "hours", cwd: code.checked && !runs };
+    const r = repeat.value, on = { date: r === "once", time: !["hours", "app", "folder"].includes(r), app: r === "app", folder: r === "folder", days: r === "weekly", hours: r === "hours", cwd: code.checked && !runs, place: code.checked && !runs };
     for (const k in rows) rows[k].classList.toggle("hidden", !on[k]);
   };
   repeat.onchange = code.onchange = sync; sync();
@@ -63,14 +64,14 @@ function taskForm(t, auto) {                                  // auto: the autom
   const go = el("button", { class: "btn primary" }, t ? "Save" : "Add task");
   go.onclick = async () => {
     go.disabled = true;
-    const body = { title: title.value, prompt: prompt.value, repeat: repeat.value, time: time.value, date: date.value, days: days.map(d => $("input", d)).filter(c => c.checked).map(c => c.value), every_hours: +hours.value, app: app.value, folder: folder.value.trim(), automation: runs, mode: code.checked ? "code" : "chat", cwd: code.checked ? cwd.value.trim() : "" };
+    const body = { title: title.value, prompt: prompt.value, repeat: repeat.value, time: time.value, date: date.value, days: days.map(d => $("input", d)).filter(c => c.checked).map(c => c.value), every_hours: +hours.value, app: app.value, folder: folder.value.trim(), automation: runs, mode: code.checked ? "code" : "chat", computer: runs ? "" : place.value, cwd: code.checked ? cwd.value.trim() : "" };
     if (!t) Object.assign(body, S.state.default_model);
     try { const r = await api("/tasks" + (t ? `/${t.id}` : ""), { method: t ? "PUT" : "POST", body }); toast(r.when + (r.next ? `. Next: ${clock(r.next)}` : "")); await refreshState(); tasksModal(); }
     catch (e) { toast(e.message, true); go.disabled = false; }
   };
   modal([el("div", { class: "m-head" }, t ? "Edit task" : "New task", el("span", { class: "grow" }), el("button", { class: "icon-btn", onclick: closeModal }, icon("i-close"))),
     el("div", { class: "m-content" }, field("Name", title), runs ? field("Anything to add? (optional)", prompt, "It runs the automation as you taught it. This is an extra note for these runs.") : field("What should RioFlow do?", prompt, "Write it completely. RioFlow reads this each time, together with what it did before in the same chat."),
-      field("When", repeat), rows.days, rows.date, rows.time, rows.hours, rows.app, rows.folder, runs ? null : el("label", { class: "check", style: "margin:4px 0 12px" }, code, "It may work with files and commands (Code mode)"), rows.cwd,
+      field("When", repeat), rows.days, rows.date, rows.time, rows.hours, rows.app, rows.folder, runs ? null : el("label", { class: "check", style: "margin:4px 0 12px" }, code, "It may work with files and commands"), rows.place, rows.cwd,
       el("p", { class: "muted small" }, freely ? "Auto-approve is on, so RioFlow runs its commands without asking, also when you are away." : "RioFlow still asks before commands and changes. If you are away, the task waits for you.")),
     el("div", { class: "m-foot" }, el("button", { class: "btn", onclick: () => auto ? automationPage(auto.id) : tasksModal() }, "Back"), go)], true);
 }

@@ -6,7 +6,7 @@ import platform
 import sys
 from pathlib import Path
 
-from desktop import about, config, guard, identity, memory, people
+from desktop import about, config, guard, identity, laptops, memory, people, tools
 from desktop.chats import EFFORTS, effort_of, mode_of
 from desktop.skywave import SKY
 
@@ -18,14 +18,14 @@ def _os_name() -> str:
 
 
 def _chat_prompt(persona: str, now, guarded: bool) -> str:
-    return f"""{persona} You are in RioFlow's Chat mode, on the user's own Windows PC.
+    return f"""{persona} You are in RioFlow, on the user's own Windows PC, in a chat that is only for talking.
 Today is {now:%A %d %B %Y} ({now.tzname()}). For the time of day, call get_current_datetime.
 
 How to chat:
 - Talk naturally, like a knowledgeable friend. Answer directly and concisely; use Markdown when it helps.
 - Use web_search then WebFetch for current facts, news, prices and versions, and cite URLs. Never invent facts or tool results.
 - You can explain code and answer programming questions here, with short snippets.
-- When the user wants you to actually build, write, fix or change a program, script, website or files, or run anything on their PC, call request_code_mode. Write the brief as a complete handover: the goal, every requirement, detail and preference from this chat, and how to test it. The user approves the switch, then Code mode starts on your brief.
+- In this chat you can't change files, run commands or control the PC: say so plainly when that is asked, and that a new chat in the RioFlow app can (in a messenger, /new code).
 - When you need the user to choose between things, ask with AskUserQuestion: they answer by clicking.
 - You have long-term memory shared by all chats. Save a short fact with save_memory when you learn something worth knowing next time (preferences, projects, people, decisions); use forget_memory when asked. Never save secrets. When the user refers to something from before that you don't know, look with recall_memory before asking.
 - For "remind me", "every morning" or anything to do later, use schedule_task. Never promise to do something later without it. To go on by yourself in this chat later, use wake_me. When the user teaches you a job to do again and again, save it with save_automation.
@@ -93,7 +93,7 @@ def system_prompt(chat: dict, sub_agent: bool = False) -> str:
 def _system_prompt(chat: dict, sub_agent: bool) -> str:
     s = config.load()
     now = dt.datetime.now().astimezone()     # only the date is shown: local models re-read the whole chat when this text changes
-    sky = SKY.is_on(chat["id"])
+    sky, far = SKY.is_on(chat["id"]), chat.get("computer", "")
     guarded = s["injection_guard"]
     if who := chat.get("owner"):
         return _member_prompt(chat, who, now, guarded)
@@ -106,13 +106,17 @@ def _system_prompt(chat: dict, sub_agent: bool) -> str:
         text += ("\n\n" + me if me else "") + ("\n\n" + mem if mem else "") + (
             "\n\nThe user's custom instructions:\n" + s["instructions"].strip() if s["instructions"].strip() else "")
         return text
+    homeless = ("- This chat has no folder of its own yet: the working folder is the user's home folder, which must stay tidy. Before you write the first file of a script, program, website or other work, "
+                "call start_project with a short name that fits it; it makes a folder in Documents and you work there from then on. Also for a single small script. Only skip it when the user named a place, or for "
+                "changing files that exist.\n") if tools.loose(chat) else ""
     text = f"""{persona} You run in RioFlow on the user's own Windows PC and act through tools.
 
-Environment: {_os_name()}; working folder: {chat['cwd']}; today: {now:%A %d %B %Y} ({now.tzname()}); for the time of day, call get_current_datetime.
+Environment: {_os_name()}; working folder: {chat['cwd']}{' on the laptop described below' if far else ''}; today: {now:%A %d %B %Y} ({now.tzname()}); for the time of day, call get_current_datetime.
 Relative paths are relative to the working folder.
 
 How to work:
-- For coding and file work use Read, Glob and Grep to look, Edit and Write to change files, Bash (Git Bash) or PowerShell to run commands, builds and tests. Read a file before editing it.
+- Many messages are just conversation or a question: answer those directly, like a knowledgeable friend, without touching files or running anything.
+{homeless}- For coding and file work use Read, Glob and Grep to look, Edit and Write to change files, Bash (Git Bash) or PowerShell to run commands, builds and tests. Read a file before editing it.
 - Use web_search then WebFetch for current facts, news, prices, versions and documentation. Cite URLs.
 - Call several tools in one turn when they are independent; they run in parallel.
 - For multi-step work keep a TodoWrite list. For a job that would take hours or has many parts, like building a whole project from a plan, offer start_plan: a coordinator gives each part to a new worker, and it survives a crash. For big independent parts, start several Agent sub-agents in one turn and combine their reports. To go on working while one researches or tests something, start it with run_in_background: its report arrives as a message.
@@ -140,7 +144,12 @@ Answer directly and concisely. Use Markdown. Never invent tool results."""
     if not sub_agent:
         text += about.OVERVIEW
     text += "\n\n" + EFFORTS[effort_of(chat)][1] + ("\n\n" + me if me else "")
-    file, notes = project_notes(chat["cwd"])
+    file, notes = ("", "") if far else project_notes(chat["cwd"])
+    if far:
+        text += (f"\n\nThis chat works on another computer of the user: the laptop “{laptops.name(far)}”. The working folder is there, and Read, Write, Edit, Glob, Grep, Bash, PowerShell, run_python and the "
+                 "Sky Wave tools (desktop_*, launch_app) act there and nowhere else. Never say that you looked at or changed the PC RioFlow runs on when you used them. The browser pane, own tools, connected servers and "
+                 "everything else still run on that PC, which can't see the laptop's files. Rewind can't take back changes on the laptop, so be careful with files the user already had. If the laptop can't be reached, "
+                 "say so and stop: don't do the work on the PC instead.")
     if chat.get("watch") and not sub_agent:
         text += ("\n\nThis chat is about the user's home, which RioFlow's cameras can watch. surveillance_recap tells what was seen and how things stand; read it before you answer about the home, and never make up "
                  "what happened. camera_look shows you a camera now, also when the user wants to show you something. home_watch notes when the user goes out or is back. A camera can take one person for another: say how sure you are.")

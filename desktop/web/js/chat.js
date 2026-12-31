@@ -22,10 +22,9 @@ async function openChat(id, follow = false, last = S.chat?.id === id ? S.shown :
   stopStream();
   let chat;
   try { chat = await api(`/chats/${id}?last=${last}`, { wait: 20000 }); } catch (e) { return toast(e.message, true); }
-  if ((chat.mode || "code") !== S.mode) await setMode(chat.mode || "code", { home: false });
   if (!follow) leaveAgents();
   voiceChat(id, chat.run); swapDraft(S.chat?.id || "", id);
-  S.chat = chat; drawDraft(); S.shown = last; S.cards = {}; S.aiBody = null; S.think = null;
+  S.chat = chat; drawDraft(); if (S.pane === "skywave") selectTab("skywave"); S.shown = last; S.cards = {}; S.aiBody = null; S.think = null;
   Object.assign(S.details, { outputs: chat.outputs || [], shells: chat.shells || [], undo: chat.undo || {}, more: {} });
   $("#home").classList.add("hidden"); $("#chatView").classList.remove("hidden");
   if (!$("#chatSlot").contains($("#composer"))) $("#chatSlot").append($("#composer"));     // moving it would close the keyboard
@@ -114,6 +113,17 @@ async function say(text) {                                    // a button's text
     S.chat.next = null; S.running = true; renderNext(); updateSend(); renderSidebar(); subscribe(0);
   } catch (e) { toast(e.message, true); }
 }
+/** The new chat, on the computer you choose when there is a choice. False when you closed the question. */
+async function startChat() {
+  if (S.draft.computer === undefined && !isMember() && places().length > 1 && S.draft.cwd === S.state.settings.default_cwd) {
+    const at = await askPlace(); if (at == null) return false;
+    setPlace(at);
+  }
+  const c = await api("/chats", { method: "POST", body: S.draft });
+  plainDraft();
+  await openChat(c.id);
+  return true;
+}
 async function send(said) {                                  // said: spoken in voice mode; what you are typing stays
   const text = said || input.value.trim();
   if (!text && !S.attachments.length && !(S.queued.length && !S.running)) return;
@@ -123,11 +133,7 @@ async function send(said) {                                  // said: spoken in 
   if (research) setResearch(false);
   if (!said) { input.value = ""; S.attachments = []; renderAttachments(); autosize(); updateSend(); }
   try {
-    if (!S.chat) {
-      const c = await api("/chats", { method: "POST", body: { ...S.draft, mode: S.mode } });
-      plainDraft();
-      await openChat(c.id);
-    }
+    if (!S.chat && !await startChat()) { if (!said && !input.value) { input.value = text; S.attachments = attachments; renderAttachments(); autosize(); updateSend(); } return; }
     const id = S.chat.id;
     const r = await api(`/chats/${id}/send`, { method: "POST", body: { text, attachments, voice: V.on, research } });
     if (S.chat?.id !== id || r.queued) return;             // it shows up through the event stream
@@ -261,7 +267,7 @@ function handle(ev) {
     case "approval": approvalCard(ev); break;
     case "question": questionCard(ev); break;
     case "next": if (S.chat) S.chat.next = ev.next; break;                  // shown when the reply is finished
-    case "handoff": openChat(ev.chat_id); break;
+    case "folder": S.chat.cwd = ev.cwd; renderAll(); refreshState(); break;
     case "approval_resolved": approvalResolved(ev); break;
     case "todos": if (S.chat) S.chat.todos = ev.todos; renderPlan(ev.todos); break;
     case "pane":

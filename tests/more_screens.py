@@ -198,7 +198,7 @@ with sync_playwright() as pw:
     sv._log({"id": "aabbccddeeff", "at": time.time(), "camera": "Hall", "who": "stranger", "names": [], "what": "A man <i>stands</i> there", "alert": True, "why": "", "picture": True})
     ok("what is seen shows up by itself", until(lambda: g.locator(".w-event.alert").count() == 1) and "<i>stands</i>" in g.locator(".w-event.alert").inner_text() and until(lambda: g.evaluate("document.querySelector('.w-event img').naturalWidth") == 320))
     ok("surveillance fits", fits()); shot("watch"); ok("the sidebar says that it is on", "you are out" in (g.locator("#watchCount").text_content() or ""))
-    press("Give me a recap"); ok("the recap is asked in its own Code chat", until(lambda: "recap" in g.locator("#transcript").inner_text()) and g.evaluate("S.chat.watch && S.mode === 'code'"))
+    press("Give me a recap"); ok("the recap is asked in its own Code chat", until(lambda: "recap" in g.locator("#transcript").inner_text()) and g.evaluate("S.chat.watch && S.chat.mode === 'code'"))
     until(lambda: not g.evaluate("S.running")); nav("openWatch"); until(lambda: g.locator("button:text-is(\"I'm back\")").count() == 1); press("I'm back"); ok("back again", until(lambda: sv.load()["away"] is None))
 
     # ------------------------------------------------------------ changes

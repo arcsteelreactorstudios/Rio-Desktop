@@ -29,6 +29,25 @@ function startupField() {
   if (S.state.kalibridge.setup) rows.append(row("start_kalibridge", "Turn on KaliBridge"));
   return field("When Windows starts", rows, "RioFlow starts in the background. Open it with its icon by the clock.");
 }
+function updateField() {                                     // desktop/updates.py
+  const auto = el("input", { type: "checkbox" }); auto.checked = S.state.settings.auto_update;
+  auto.onchange = () => saveSettings({ auto_update: auto.checked }, auto.checked ? "RioFlow updates itself" : "RioFlow no longer updates itself");
+  const line = el("div", { style: "display:flex;align-items:center;gap:10px;margin-top:8px;font-size:13.5px", "aria-live": "polite" });
+  const go = (label, path) => el("button", { class: "btn sm", onclick: async e => {
+    e.target.disabled = true;
+    try { await api(path, { method: "POST" }); setTimeout(draw, 300); } catch (er) { toast(er.message, true); draw(); }
+  } }, label);
+  const draw = async () => {
+    let u; try { u = await api("/updates"); } catch { if (line.isConnected) setTimeout(draw, 3000); return; }
+    const say = { checking: "Looking for a new version…", downloading: `Downloading version ${u.new}…`, installing: "Installing. RioFlow closes and opens again in about a minute." }[u.state]
+      || (u.state === "ready" ? `Version ${u.new} is ready.` + (u.stuck ? " It couldn't be installed by itself." : u.working ? ` RioFlow is still working on ${u.working}.` : u.auto ? " It is installed when nobody uses RioFlow." : "") : `This is version ${u.version}.`);
+    line.replaceChildren(el("span", { class: "grow" }, [say, u.problem].filter(Boolean).join(" ")),
+      ...(!u.can || u.state && u.state !== "ready" ? [] : [u.state ? go("Update now", "/updates/install") : go("Look for updates", "/updates/check")]));
+    if (u.state && u.state !== "ready" && line.isConnected) setTimeout(draw, 1500);
+  };
+  setTimeout(draw);
+  return field("Updates", el("div", {}, el("label", { class: "check" }, auto, "Install new versions by itself"), line), "They come from RioFlow's page on GitHub, and only versions signed by its maker are accepted. RioFlow waits until nothing is running and you are away.");
+}
 function sGeneral(c) {
   const s = S.state.settings;
   const cwd = el("input", { value: s.default_cwd });
@@ -42,7 +61,7 @@ function sGeneral(c) {
   quick.onchange = async () => { await saveSettings({ quick_ask: quick.checked }); quick.checked = S.state.settings.quick_ask; };
   c.append(field("Default working folder", cwd, "New chats start here. You can change it per chat with the folder chip."),
     field("Permissions", seg, "Ask first: you approve each command, file change and MCP server. Sky Wave always asks. Identity has finer choices."),
-    startupField(), voiceField(),
+    startupField(), updateField(), voiceField(),
     field("Prompt injection protection", el("label", { class: "check" }, inj, "Watch for hidden instructions in web pages, files and tools"), "When on, RioFlow warns you about suspicious text and then asks before every action that changes something. When off, a web page or file could trick RioFlow, so take care with Auto-approve."),
     field("This PC", el("label", { class: "check" }, watch, "Tell me when the PC needs me"), "RioFlow looks at memory, drives, frozen apps, Windows' error log and Windows Defender now and then, and sends you a message when something is wrong. Nothing leaves the PC."),
     field("Quick question", el("label", { class: "check" }, quick, "Ctrl+Alt+Space opens RioFlow from anywhere"), "It works on this PC while RioFlow runs, also in the background."),
@@ -136,7 +155,7 @@ function sMcp(c) {
       el("div", { class: "muted", style: "font-size:12.5px;margin-top:4px" }, "Optional: a Kali Linux computer that RioFlow can use, in Docker.")),
     el("label", { class: "check" }, imp, "Also use the tools set up in Claude, Codex, OpenClaw and other AI apps on this PC"),
     el("div", { class: "muted", style: "font-size:12.5px;margin:4px 0 0 26px" }, S.state.tool_apps.length ? `Found here: ${S.state.tool_apps.join(", ")}. New ones are picked up by themselves.` : "None found here yet. When you set some up there, RioFlow finds them by itself."),
-    fromClaude.length ? el("div", { class: "muted", style: "font-size:12.5px;margin:4px 0 0 26px" }, `Skills from Claude, for Code mode: ${fromClaude.join(", ")}`) : "",
+    fromClaude.length ? el("div", { class: "muted", style: "font-size:12.5px;margin:4px 0 0 26px" }, `Skills from Claude: ${fromClaude.join(", ")}`) : "",
     el("h3", { style: "margin:20px 0 8px;font-size:14px" }, "RioFlow's own skills"),
     own.length ? "" : el("p", { class: "muted", style: "font-size:12.5px;margin:0" }, "None yet. When RioFlow has done a job the way you like it, tell it to save that as a skill."),
     ...own.map(k => el("div", { class: "card" }, el("div", { class: "top" }, el("span", { class: "nm" }, k.name), el("span", { class: "grow" }), el("button", { class: "btn sm", onclick: async () => {
@@ -235,7 +254,7 @@ function phoneButton(label, action, done) {
 }
 function remoteBox() {
   const b = el("input", { type: "checkbox" }); b.checked = S.state.settings.remote_control;
-  b.onchange = () => saveSettings({ remote_control: b.checked }, b.checked ? "The phone can control this PC" : "Remote control is off");
+  b.onchange = () => saveSettings({ remote_control: b.checked }, b.checked ? "Your phone and other computers can control this PC" : "Remote control is off");
   return b;
 }
 function sAdvanced(c) {
@@ -256,7 +275,7 @@ function sAdvanced(c) {
         S.state.phone ? phoneButton("Disconnect", "disconnect", "The phone can no longer use RioFlow") : null),
       el("div", { style: "margin-top:12px" }, field("Remote control", el("label", { class: "check" }, remoteBox(), "Let the phone and your other computers show this PC's screen and use its mouse and keyboard"), "You start it from the phone or the other computer. Ctrl+Alt+X on this PC stops it.")),
       el("h3", { style: "margin:22px 0 8px;font-size:14px" }, "RioFlow on another computer"),
-      el("p", { class: "muted", style: "margin:0 0 10px;font-size:13px" }, "Use RioFlow Companion on a Windows laptop, or open RioFlow in the web browser of a Mac or any other device. It can do everything the phone can."),
+      el("p", { class: "muted", style: "margin:0 0 10px;font-size:13px" }, "Use RioFlow Companion on a Windows laptop, or open RioFlow in the web browser of a Mac or any other device. It can do everything the phone can. RioFlow can also do its work on that laptop instead of this PC: switch on “Let RioFlow work on this computer” at the bottom of the Companion window."),
       ...S.state.devices.filter(d => !d.person).map(d => el("div", { class: "mem" }, el("span", { class: "grow" }, d.name, el("span", { class: "muted" }, ` since ${new Date(d.added * 1000).toLocaleDateString()}`)),
         el("button", { class: "btn sm", onclick: async () => {
           if (!await ask({ title: `Remove “${d.name}”?`, text: "It can no longer use RioFlow, until you give it a new code.", ok: "Remove", danger: true })) return;

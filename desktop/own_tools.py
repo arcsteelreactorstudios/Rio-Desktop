@@ -106,12 +106,12 @@ def delete(name: str):
 
 
 def _command(language: str, file: Path) -> list[str]:
-    from desktop import tools                # it imports this module
+    from desktop import hands
     if language == "powershell":
         path = str(file).replace("'", "''")
         return ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
-                f"{tools.PS_UTF8}& '{path}'; exit $LASTEXITCODE"]
-    program = {"python": tools._python(), "bash": tools.GIT_BASH and [tools.GIT_BASH],
+                f"{hands.PS_UTF8}& '{path}'; exit $LASTEXITCODE"]
+    program = {"python": hands._python(), "bash": hands.GIT_BASH and [hands.GIT_BASH],
                "javascript": shutil.which("node") and [shutil.which("node")]}[language]
     if not program:
         raise ValueError(f"{ {'python': 'Python', 'bash': 'Git Bash', 'javascript': 'Node.js'}[language] } is not installed on this PC")

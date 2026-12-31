@@ -228,7 +228,7 @@ with sync_playwright() as p:
     f = g.locator("#modalCard")
     f.locator("input[type=text]").first.fill("Goat news")
     f.locator("textarea").fill("Look up goat news")
-    f.locator("select").select_option("weekly")
+    f.locator("select").first.select_option("weekly")
     ok("only what fits the choice", f.locator(".check.day").first.is_visible() and not f.locator("input[type=date]").is_visible())
     f.locator("input[type=time]").fill("08:15")
     shot("task_form")

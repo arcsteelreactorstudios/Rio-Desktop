@@ -139,6 +139,7 @@ def all_routes(rs):
 routes = sorted({(m, r.path) for r in all_routes(server.app.routes) for m in r.methods if m not in ("HEAD", "OPTIONS")})
 OPEN = {"/api/pair", "/api/sign-in"}
 of_chat = [(m, p) for m, p in routes if "{cid}" in p]
+ok("Ben's chat has its automatic name", until(lambda: chats.load_chat(b).get("titled") != "first"))          # RioFlow writes it a moment after the reply
 before = Path(H, "chats", "aaaaaaaaaaaa.json").read_bytes(), Path(H, "chats", f"{b}.json").read_bytes()
 fill = lambda p, cid: re.sub(r"\{[^}]+\}", "x", p.replace("{cid}", cid))
 got = [(m, p, w, A.request(m, fill(p, w), json={} if m != "GET" else None).status_code) for m, p in of_chat for w in ("aaaaaaaaaaaa", b, "AAAAAAAAAAAA", b.upper(), "ffffffffffff")]
@@ -171,7 +172,7 @@ victim = Path(H, "private.txt"); victim.write_text("FILESECRET")
 SHELLED = Path(H, "ran.txt")
 steps = [[("Bash", {"command": f"echo x > {SHELLED.as_posix()}"}), ("Read", {"file_path": str(victim)}), ("Write", {"file_path": str(victim), "content": "gone"}), ("show_artifact", {"title": "t", "file_path": str(victim)}),
           ("read_chat", {"chat": "aaaaaaaaaaaa"}), ("message_chat", {"chat": "aaaaaaaaaaaa", "message": "hi"}), ("email_search", {"query": "x"}), ("mcp_add_server", {"name": "x", "command": "x"}),
-          ("request_sky_wave", {"reason": "x"}), ("request_code_mode", {"title": "x", "brief": "x"}), ("own_tool", {"name": "x"}), ("mcp_use_tool", {"tool": "x__y"}), ("schedule_task", {}), ("update_identity", {"field": "ai_name", "value": "Bob"}), ("list_tasks", {})]]
+          ("request_sky_wave", {"reason": "x"}), ("start_project", {"name": "x"}), ("own_tool", {"name": "x"}), ("mcp_use_tool", {"tool": "x__y"}), ("schedule_task", {}), ("update_identity", {"field": "ai_name", "value": "Bob"}), ("list_tasks", {})]]
 out = talk(A, a, "do it all", *steps)
 run = engine.RUNS[a]
 ok("asked for anyway: all refused, and nothing shown on the way", len(out) == 15 and all('"error"' in x for x in out) and "FILESECRET" not in json.dumps(run.events, default=str) and not any(e["type"] == "approval" for e in run.events)
@@ -285,7 +286,7 @@ with sync_playwright() as p:
         ok(f"{part}: signed in as Mia", "Mia" in m.inner_text("#greeting") and "ADMIN" not in m.content())
         if part == "phone":
             m.locator("#expandSide").click()
-        ok(f"{part}: only what is for them", not any(m.locator(x).is_visible() for x in ("#modeToggle", "#openAgents", "#openTasks", "#openCatalogue", "#togglePane")) and m.locator("#newChat").is_visible())
+        ok(f"{part}: only what is for them", not any(m.locator(x).is_visible() for x in ("#openAgents", "#openTasks", "#openCatalogue", "#togglePane")) and m.locator("#newChat").is_visible())
         m.locator("#newChat").click()
         if part == "phone" and not m.locator("#app.side-hidden").count():
             m.locator("#homeHint").click()

@@ -148,9 +148,6 @@ with sync_playwright() as pw:
             ok(f"reads {text[:18]!r}", say(text) == want, say(text))
     g.fill("#input", "typed, not sent")
     if ph:                                                  # choosing Chat or Code in the drawer must leave its chats in reach
-        g.evaluate("showSide(true)"); g.locator("#modeToggle button[data-mode=code]").tap(); g.wait_for_timeout(500)
-        ok("the menu stays open after Chat or Code", g.evaluate("S.mode === 'code' && !document.querySelector('#app').classList.contains('side-hidden')"))
-        g.locator("#modeToggle button[data-mode=chat]").tap(); g.wait_for_timeout(500); g.evaluate("showSide(false)")
         g.fill("#input", "typed, not sent")
     g.click("#voiceBtn")
     g.wait_for_function("V.on")

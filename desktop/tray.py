@@ -76,6 +76,10 @@ class Tray:
         self.quitting = True
         self.window.destroy()
 
+    def unsent(self) -> bool:
+        """Something is typed in the window that isn't sent, or a dialog is open."""
+        return bool(self.window.evaluate_js("!!(document.getElementById('input')?.value.trim() || document.querySelector('dialog[open], .modal:not(.hidden)'))"))
+
     def _ask_quit(self):
         if busy() and _u32.MessageBoxW(None, "RioFlow is still working on a chat. Quit and stop it?", "Quit RioFlow", 0x40134) != 6:
             return                                                 # yes/no, "no" preselected, on top
@@ -137,5 +141,5 @@ class Tray:
                 if n["pc"]:
                     self.notify(n["title"], n["text"], n["chat"])
             if REMOTE.on and not remote:
-                self.notify("Your phone is controlling this PC", "Press Ctrl+Alt+X to stop it.")
+                self.notify(f"{REMOTE.by} is controlling this PC", "Press Ctrl+Alt+X to stop it.")
             remote = REMOTE.on

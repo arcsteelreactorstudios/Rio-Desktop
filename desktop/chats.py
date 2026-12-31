@@ -85,7 +85,7 @@ def list_saved(who: str = "") -> list[dict]:
                 continue
             if _summaries.get(f.stem, (None,))[0] != stamp:
                 c = load_chat(f.stem)
-                _summaries[f.stem] = (stamp, {**{k: c[k] for k in ("id", "title", "updated", "cwd", "provider", "model")},
+                _summaries[f.stem] = (stamp, {**{k: c[k] for k in ("id", "title", "updated", "cwd", "provider", "model")}, "computer": c.get("computer", ""),
                                               "mode": mode_of(c), "helper_of": c.get("helper_of", ""), "unfinished": bool(unanswered(c)),
                                               "pinned": bool(c.get("pinned")), "archived": bool(c.get("archived")), "temporary": bool(c.get("temporary")),
                                               "folder": c.get("folder", ""), "assistant": (c.get("assistant") or {}).get("name", "")})
@@ -143,7 +143,7 @@ def branch(cid: str, ts: float | None = None, again: bool = False) -> dict:
             raise KeyError("that message")
         messages = messages[:at + 1] if again else messages[:next((i for i in mine if i > at), len(messages))]
     new = uuid.uuid4().hex[:12]
-    copy = {k: v for k, v in chat.items() if k in ("provider", "model", "cwd", "effort", "mode", "owner", "folder", "assistant", "temporary")}
+    copy = {k: v for k, v in chat.items() if k in ("provider", "model", "cwd", "computer", "effort", "mode", "owner", "folder", "assistant", "temporary")}
     copy.update(id=new, title=(re.sub(r" \(copy\)$", "", chat["title"])[:70] + " (copy)"), titled="user", created=time.time(), todos=[],
                 messages=json.loads(json.dumps(messages).replace(cid, new)))          # its pictures are copied too
     for kept in (config.IMAGES, config.HOME / "artifacts"):
@@ -184,7 +184,18 @@ EFFORTS = {                                 # level -> (most model turns of a su
 }
 
 
+def one_kind(limited: set[str]):
+    """Once, after Chat mode went away: the admin's chats from it can do everything now. limited: the ones that stay talk-only."""
+    if config.load()["one_kind"]:
+        return
+    for c in list_saved():
+        if c["mode"] == "chat" and c["id"] not in limited:
+            save_chat({**load_chat(c["id"]), "mode": "code"}, touch=False)
+    config.update(one_kind=True)
+
+
 def mode_of(chat: dict) -> str:
+    """"chat" is talk-only: for other people's accounts, messengers and jobs without files and commands."""
     return "chat" if chat.get("mode") == "chat" else "code"     # chats from before modes were Code chats
 
 
@@ -208,7 +219,9 @@ def unanswered(chat: dict) -> bool:
 
 
 def outputs(chat: dict) -> list[str]:
-    """Files RioFlow created or changed in this chat, newest last."""
+    """Files RioFlow created or changed in this chat, newest last. Not those on a laptop: they can't be opened here."""
+    if chat.get("computer"):
+        return []
     ok = {m["tool_call_id"] for m in chat["messages"] if m["role"] == "tool" and not m.get("is_error")}
     seen: dict[str, None] = {}
     for m in chat["messages"]:

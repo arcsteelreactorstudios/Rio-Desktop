@@ -50,7 +50,7 @@ SERVICES = {
         "note": "Meta's rules for WhatsApp restrict general AI assistants, and they have changed several times in 2026, also by country. Meta can block the number. WhatsApp also only lets a bot write first within 24 hours after your last message, so alerts can fail. For alerts Telegram is the better choice."},
 }
 HELP = """Write to me like in the app. These also work ({p} at the start):
-{p}new  start a new chat ({p}new code for a Code chat)
+{p}new  start a new chat ({p}new code for one that can work with files on the PC)
 {p}chats  your last chats, {p}open 2 goes to one
 {p}model  the models, {p}model 2 picks one
 {p}effort low, medium, high, extra or max
@@ -241,7 +241,7 @@ class Link:
             return self.say(HELP.format(p=s))
         if word == "new":
             self._new("code" if rest.lower() == "code" else "chat")
-            return self.say("A new Code chat. I can work with files there." if rest.lower() == "code" else "A new chat. What is it about?")
+            return self.say("A new chat. I can work with files on the PC here." if rest.lower() == "code" else "A new chat. What is it about?")
         if word == "chats":
             self.offered = [("chat", c["id"]) for c in chats.list_saved("")[:15] if not c["helper_of"]][:10]
             names = {c["id"]: c["title"] for c in chats.list_saved("")}

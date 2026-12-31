@@ -17,7 +17,7 @@ from pathlib import Path
 
 import psutil
 
-from desktop import chats, config, engine
+from desktop import chats, config, engine, laptops
 
 FILE = config.HOME / "tasks.json"
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -154,16 +154,17 @@ def described(spec: dict) -> str:
 
 # ===================================================================== the user's and the model's changes
 def public(task: dict) -> dict:
-    return {**{k: task.get(k) for k in ("id", "title", "prompt", "repeat", "time", "date", "days", "every_hours", "mode", "cwd", "on",
+    return {**{k: task.get(k) for k in ("id", "title", "prompt", "repeat", "time", "date", "days", "every_hours", "mode", "cwd", "computer", "on",
                                         "next", "last", "problem", "chat", "wake", "app", "folder", "automation")}, "when": when(task)}
 
 
 def put(spec: dict, tid: str = "") -> dict:
     """Add a task, or change the one with this id."""
     clean = _clean(spec)
-    if spec.get("cwd") and not Path(spec["cwd"]).is_dir():
+    spec = {**spec, "computer": laptops.known(spec["computer"])} if spec.get("computer") else spec
+    if spec.get("cwd") and not spec.get("computer") and not Path(spec["cwd"]).is_dir():
         raise ValueError(f"folder does not exist: {spec['cwd']}")
-    clean.update({k: spec[k] for k in ("mode", "cwd", "provider", "model") if spec.get(k)}, on=True, problem="",
+    clean.update({k: spec[k] for k in ("mode", "cwd", "provider", "model") if spec.get(k)}, **({"computer": spec["computer"]} if "computer" in spec else {}), on=True, problem="",
                  next=following(clean, time.time()))
     if tid:
         SEEN.pop(tid, None)                    # another folder: what is in it now isn't new
@@ -229,7 +230,8 @@ def chat_for(job: dict) -> str:
         provider, model = job["provider"], job["model"]
     except (KeyError, ValueError):
         provider = model = None                # the default one
-    chat = chats.new_chat(job["cwd"] or None, provider, model, None, job["mode"])
+    far = job.get("computer") or ""
+    chat = chats.new_chat((laptops.folder(far, job["cwd"]) if far else job["cwd"]) or None, provider, model, None, job["mode"], computer=far)
     chat["title"] = job["title"]
     chats.save_chat(chat)
     return chat["id"]

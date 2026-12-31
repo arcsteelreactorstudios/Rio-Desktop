@@ -271,6 +271,8 @@ async function grab(name) {
     v = document.createElement("video"); v.muted = true; v.srcObject = s; await v.play(); open[name] = v;
     await new Promise(r => setTimeout(r, 700));                                    // the first pictures are dark
   }
+  for (let i = 0; i < 30 && v.videoWidth < 16; i++) await new Promise(r => setTimeout(r, 100));     // on a busy PC the real picture comes later
+  if (v.videoWidth < 16) throw new Error("it gives no picture yet");               // 2x2 is what Edge shows after it lost the camera
   const c = document.createElement("canvas"), k = Math.min(1, 1280 / v.videoWidth); c.width = v.videoWidth * k; c.height = v.videoHeight * k;
   c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
   return c.toDataURL("image/jpeg", .82).split(",")[1];
@@ -317,9 +319,51 @@ def _why(exc: Exception) -> str:
     return (text.splitlines() or [type(exc).__name__])[0][:160]
 
 
+class _Edge:
+    """The hidden browser that reads this PC's cameras."""
+
+    def __init__(self):
+        self.pw = self.edge = self.page = None
+        self.fresh = []                        # when it was started again because of a camera, in the last minute
+
+    def open(self):
+        if not self.page:
+            from playwright.sync_api import sync_playwright
+            self.pw = self.pw or sync_playwright().start()
+            self.edge = self.pw.chromium.launch(channel="msedge", headless=True, args=EDGE)
+            ctx = self.edge.new_context(permissions=["camera"])
+            ctx.route("**/*", lambda r: r.fulfill(content_type="text/html", body=PAGE) if r.request.url.startswith("http://localhost/") else r.abort())
+            page = ctx.new_page()
+            page.goto("http://localhost/eyes")
+            self.page = page
+        return self.page
+
+    def ask(self, fn):
+        """Edge can lose every camera for good, for example when its camera process crashed: then a new one, at most three times a minute."""
+        while True:
+            try:
+                return fn(self.open())
+            except Exception:
+                if self.edge and not self.edge.is_connected():
+                    self.close()
+                self.fresh = [t for t in self.fresh if time.time() - t < 60]
+                if len(self.fresh) >= 3:
+                    raise
+                self.fresh.append(time.time())
+                self.close()
+
+    def close(self):
+        edge, self.edge, self.page = self.edge, None, None
+        try:
+            if edge:
+                edge.close()
+        except Exception:                      # it is gone already
+            pass
+
+
 def _look():
     global _eyes
-    pw = edge = page = None
+    eyes = _Edge()
     idle = time.time()
     try:
         while True:
@@ -337,38 +381,21 @@ def _look():
                         _eyes = None
                         return
             here = [c for c in cams if c.get("device")]
-            try:
-                if (here or jobs) and not page:
-                    from playwright.sync_api import sync_playwright
-                    pw = pw or sync_playwright().start()
-                    edge = pw.chromium.launch(channel="msedge", headless=True, args=EDGE)
-                    ctx = edge.new_context(permissions=["camera"])
-                    ctx.route("**/*", lambda r: r.fulfill(content_type="text/html", body=PAGE) if r.request.url.startswith("http://localhost/") else r.abort())
-                    page = ctx.new_page()
-                    page.goto("http://localhost/eyes")
-                if page:
-                    page.evaluate("keep => shut(keep)", [c["device"] for c in here])
-            except Exception as exc:
-                for _, box in jobs:
-                    box.put((False, _why(exc)))
-                jobs = []
-                for c in here:
-                    _blind(c, data, _why(exc))
-                here = []
-                page = None
             for fn, box in jobs:
                 try:
-                    box.put((True, fn(page)))
+                    box.put((True, eyes.ask(fn)))
                 except Exception as exc:
                     box.put((False, _why(exc)))
             for c in here:
                 try:
-                    _seen(c, data, base64.b64decode(page.evaluate("n => grab(n)", c["device"])))
+                    _seen(c, data, base64.b64decode(eyes.ask(lambda page: page.evaluate("n => grab(n)", c["device"]))))
                 except Exception as exc:
                     _blind(c, data, _why(exc))
-                    if edge and not edge.is_connected():
-                        page = None
-                        break
+            if eyes.page:
+                try:
+                    eyes.page.evaluate("keep => shut(keep)", [c["device"] for c in here])
+                except Exception:              # the browser died: a new one next time
+                    eyes.close()
             threads = [threading.Thread(target=_net, args=(c, data), daemon=True) for c in cams if c.get("url")]
             for t in threads:
                 t.start()
@@ -376,12 +403,9 @@ def _look():
                 t.join(8)
             _stop.wait(max(.05, PACE - (time.time() - began)))
     finally:
-        for thing in (edge, pw):
-            try:
-                if thing:
-                    thing.close() if thing is edge else thing.stop()
-            except Exception:                  # it is gone already
-                pass
+        eyes.close()
+        if eyes.pw:
+            eyes.pw.stop()
         with _lock:
             if _eyes is threading.current_thread():
                 _eyes = None

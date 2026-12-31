@@ -61,7 +61,7 @@ function newAutomation() {
     go.disabled = true;
     const [provider, name] = model.value.split("\n");
     try {
-      const a = await api("/automations", { method: "POST", body: { title: title.value, told: told.value, mode: code.checked ? "code" : "chat", provider, model: name } });
+      const a = await api("/automations", { method: "POST", body: { title: title.value, told: told.value, mode: code.checked ? "code" : "chat", computer: place.value, provider, model: name } });
       await refreshState(); automationPage(a.id);
       if (video) teachVideo(a.id, video);
     } catch (e) { toast(e.message, true); go.disabled = false; }
@@ -69,7 +69,7 @@ function newAutomation() {
   modal([modalHead("Teach a new automation"), el("div", { class: "m-content" }, field("Name", title), field("Explain the job", told, "As you would to a person: what to open, what to do, and how to tell it is done. With a video, this can stay short or empty."),
     field("Show it in a video (optional)", file, "A screen recording works best; talk while you do it. RioFlow looks at a picture of every change and writes down what you say. Up to 2 hours, however big the file is; it stays where it is."),
     field("Model", model, "For a video it has to be one that can see pictures."),
-    el("label", { class: "check" }, code, "It may work with files, commands and apps (Code mode)")),
+    el("label", { class: "check" }, code, "It may work with files, commands and apps"), placeField(place)),
     el("div", { class: "m-foot" }, el("button", { class: "btn", onclick: automationsModal }, "Back"), go)], true);
 }
 
@@ -121,13 +121,14 @@ async function automationPage(id) {
   const title = el("input", { type: "text", value: a.title }), told = el("textarea", { style: "min-height:90px" }, a.told), steps = el("textarea", { style: "min-height:190px" }, a.steps);
   const model = modelPick(a.provider, a.model), cwd = el("input", { type: "text", value: a.cwd, placeholder: S.state.settings.default_cwd || "" });
   const code = el("input", { type: "checkbox" }); code.checked = a.mode === "code";
+  const place = placePick(a.computer); place.addEventListener("change", () => { cwd.value = ""; });
   const note = el("input", { type: "text", placeholder: "Anything different this time? (optional)", "aria-label": "Note for this run" });
   const file = el("input", { type: "file", accept: "video/*", class: "hidden", onchange: () => { if (file.files[0]) teachVideo(id, file.files[0]); file.value = ""; } });
-  const all = [title, told, steps, model, cwd], start = () => all.map(x => x.value).join("\0") + code.checked;
+  const all = [title, told, steps, model, cwd, place], start = () => all.map(x => x.value).join("\0") + code.checked;
   const was = start(), changed = () => start() !== was;
   const save = async () => {
     const [provider, name] = model.value.split("\n");
-    return act("", "PUT", { title: title.value, told: told.value, steps: steps.value, cwd: cwd.value.trim(), mode: code.checked ? "code" : "chat", provider, model: name });
+    return act("", "PUT", { title: title.value, told: told.value, steps: steps.value, cwd: cwd.value.trim(), computer: place.value, mode: code.checked ? "code" : "chat", provider, model: name });
   };
   const live = el("div", { "aria-live": "polite" });
   const drawLive = () => {
@@ -144,7 +145,7 @@ async function automationPage(id) {
     el("button", { class: "icon-btn", title: "Forget this", "aria-label": "Forget this", onclick: async e => { const card = e.target.closest(".card"); a.fixes = a.fixes.filter(x => x.id !== f.id); if (await act("", "PUT", { fixes: a.fixes.map(x => x.id) })) card.remove(); } }, icon("i-trash", "ic sm"))),
     el("div", { class: "muted", style: "margin-top:4px;white-space:pre-wrap" }, f.fix))) : [el("p", { class: "muted small" }, "Nothing yet. When a run gets past a problem, or you help it, it is kept here and used from then on.")];
   modal([modalHead(a.title), el("div", { class: "m-content" }, live,
-    el("div", { class: "field line" }, note, el("div", { style: "flex:none" }, run)),
+    el("div", { class: "field line" }, note, el("div", { style: "flex:none" }, run)), placeField(place),
     field("Name", title), field("What you told it", told), field("The steps, as it knows them", steps, a.steps ? "RioFlow improves these after a run. You can change them too." : "Empty until it has watched a video or finished a first run."),
     el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px" }, file, el("button", { class: "btn sm", onclick: () => cutting[id] ? toast("It is still working on the last video") : file.click() }, a.pictures.length ? "Teach with another video" : "Teach with a video"),
       a.chat ? el("button", { class: "btn sm", onclick: () => { closeModal(); openChat(a.chat); } }, "Open its chat") : null),
@@ -155,7 +156,7 @@ async function automationPage(id) {
     el("h3", { style: "margin:16px 0 8px;font-size:14px" }, "When it runs by itself"),
     ...plans.map(t => el("div", { class: "card" }, el("div", { class: "top" }, el("span", {}, t.when + (t.on ? "" : " (off)")), el("span", { class: "grow" }), el("button", { class: "btn sm", onclick: () => taskForm(t) }, "Edit")))),
     el("button", { class: "btn sm", style: "margin-bottom:14px", onclick: () => taskForm(null, a) }, "Add a time or a program"),
-    field("Model", model), field("Working folder", cwd), el("label", { class: "check" }, code, "It may work with files, commands and apps (Code mode)")),
+    field("Model", model), field("Working folder", cwd), el("label", { class: "check" }, code, "It may work with files, commands and apps")),
     el("div", { class: "m-foot" }, el("button", { class: "btn", onclick: automationsModal }, "Back"),
       el("button", { class: "btn", onclick: async () => { if (await ask({ title: `Start “${a.title}” fresh?`, text: "The next run is a new one, in a new chat, and forgets what earlier runs learned. What you taught and the steps stay.", ok: "Start fresh", danger: true }) && await act("/fresh", "POST")) automationPage(id); } }, "Start fresh"),
       el("button", { class: "btn", onclick: async () => { if (await ask({ title: `Delete “${a.title}”?`, text: "With its video, its times and everything it learned. Its chat stays. This can't be undone.", ok: "Delete", danger: true }) && await act("", "DELETE")) automationsModal(); } }, "Delete"),

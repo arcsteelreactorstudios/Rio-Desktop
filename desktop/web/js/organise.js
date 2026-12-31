@@ -10,7 +10,9 @@ function chatGroups(chats) {
   for (const c of chats) if (c.pinned && !c.archived) put("pinned", "Pinned", c, { icon: "i-pin" });
   for (const name of [...new Set(chats.filter(c => c.folder && !c.pinned && !c.archived).map(c => c.folder))].sort((a, b) => a.localeCompare(b)))
     for (const c of chats) if (c.folder === name && !c.pinned && !c.archived) put("f:" + name, name, c, { icon: "i-folder", own: true });
-  for (const c of chats) if (!c.pinned && !c.folder && !c.archived) S.mode === "chat" ? put("d:" + dayGroup(c.updated), dayGroup(c.updated), c) : put("p:" + base(c.cwd), base(c.cwd), c, { icon: "i-folder", title: c.cwd });
+  const rest = chats.filter(c => !c.pinned && !c.folder && !c.archived), talk = c => isMember() || c.cwd === placeHome(c.computer);     // no project folder yet: by day
+  for (const c of rest) if (talk(c)) put("d:" + dayGroup(c.updated), dayGroup(c.updated), c);
+  for (const c of rest) if (!talk(c)) put("p:" + c.computer + base(c.cwd), base(c.cwd) + (c.computer ? ` · ${placeName(c.computer)}` : ""), c, { icon: "i-folder", title: c.cwd });
   for (const c of chats) if (c.archived) put("archive", "Archived", c, { icon: "i-box", own: true });
   return [...groups.values()];
 }
@@ -95,7 +97,7 @@ function drawDraft() {
   box.classList.toggle("hidden", !text); box.textContent = "";
   if (text) box.append(el("span", { class: "grow" }, text), S.chat ? "" : el("button", { class: "icon-btn", title: "A normal chat instead", onclick: () => { plainDraft(); drawDraft(); } }, icon("i-close", "ic sm")));
 }
-function plainDraft() { delete S.draft.temporary; delete S.draft.assistant; }
+function plainDraft() { delete S.draft.temporary; delete S.draft.assistant; if ("computer" in S.draft) { delete S.draft.computer; S.draft.cwd = S.state?.settings.default_cwd; } }
 
 /** A picture from this device's camera as a data URL, or null. */
 function takePicture() {
