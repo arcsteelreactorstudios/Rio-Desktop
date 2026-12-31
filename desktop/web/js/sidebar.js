@@ -29,6 +29,7 @@ async function refreshState() {
   if (now === drawn) return;
   drawn = now;
   renderSidebar(); renderAll();
+  $("#oldCompanion").classList.toggle("hidden", !oldCompanion());
   $("#autoCount").textContent = st.automations.length || "";
   const stuckPlans = st.plans.filter(p => ["review", "paused"].includes(p.state)).length;
   $("#planCount").textContent = stuckPlans ? `${stuckPlans} ${stuckPlans === 1 ? "needs" : "need"} you` : st.plans.filter(p => ["planning", "running"].includes(p.state)).length || "";

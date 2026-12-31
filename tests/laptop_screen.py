@@ -176,7 +176,7 @@ with sync_playwright() as pw:
     g.wait_for_selector("dialog.ask .place"); ok("the first run asks where", not automations.find("Sheep")["chat"] and fits(g)); g.screenshot(path=f"{O}/{PART}-where.png")
     g.locator("dialog.ask .place", has_text="Zed's laptop").click()
     ok("and keeps the answer", until(lambda: automations.find("Sheep")["chat"]) and automations.find("Sheep")["computer"] == lid and chats.load_chat(automations.find("Sheep")["chat"])["computer"] == lid, automations.find("Sheep"))
-    g.wait_for_function("!S.running")
+    g.wait_for_function("S.chat?.title === 'Sheep' && !S.running && $('#modal').classList.contains('hidden')")
     g.evaluate("closeModal(); taskForm()"); g.wait_for_timeout(300)
     if g.evaluate("typeof taskForm") == "function":
         ok("a scheduled job too", g.locator("select[aria-label='Works on']").is_visible()); g.screenshot(path=f"{O}/{PART}-task.png")

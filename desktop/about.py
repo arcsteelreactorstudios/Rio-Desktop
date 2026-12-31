@@ -50,7 +50,7 @@ TOPICS = {
 - Right-click a misspelt word in a text field for corrections."""),
     "updates": ("new versions of RioFlow", """
 - Settings > General > Updates: RioFlow looks for a new version on its GitHub page every few hours, downloads it and installs it when nothing is running and nobody uses it, which takes about a minute. "Update now" does it at once; the switch there turns it off.
-- RioFlow Companion on a laptop gets its update when it is open and installs it when its window is closed. The phone app is updated from the PC: Settings > Advanced > Connect phone."""),
+- RioFlow Companion on a laptop has its own version, shown at the bottom of its window; a click on it looks for a new one. When there is one, an Update button appears there, and closing the window installs it too. Companions older than 1.5.0 show "Update RioFlow Companion" at the bottom left instead. The phone app is updated from the PC: Settings > Advanced > Connect phone."""),
     "laptop": ("working on a laptop or other computer instead of the main PC", """
 - RioFlow and its models run on the main PC, but the files, commands and apps of a chat, automation or scheduled job can be those of a Windows laptop.
 - On the laptop: open RioFlow Companion, sign in as the owner, and switch on "Let RioFlow work on this computer" at the bottom of its window. It is off again each time Companion starts, and works only while Companion is open.

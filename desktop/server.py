@@ -79,7 +79,7 @@ def state(request: Request):
     s = config.load()
     if request.state.who:
         return _member_state(request.state.who, s)
-    return {"version": config.VERSION, "settings": {**s, "user_name": identity.get("user_name")},
+    return {"version": config.VERSION, "companion": config.COMPANION, "settings": {**s, "user_name": identity.get("user_name")},
             "name": identity.get("ai_name"), "default_model": config.default_model(),
             "providers": [{**config.public_provider(p), "server": local_server.status(p)} for p in config.providers()],
             "presets": config.PRESETS, "runtime": RUNTIME.status, "mcp": HUB.status(), "tool_apps": other_apps.names(), "kalibridge": KALI.status(),
@@ -96,7 +96,7 @@ def state(request: Request):
 def _member_state(who: str, s: dict) -> dict:
     """The same shape for someone who isn't the admin, with nothing of the admin's in it."""
     mine, own = people.prefs(who), people.get(who)
-    return {"version": config.VERSION, "name": identity.get("ai_name"), "default_model": people.default_model(who),
+    return {"version": config.VERSION, "companion": config.COMPANION, "name": identity.get("ai_name"), "default_model": people.default_model(who),
             "settings": {"user_name": own["name"], "introduction": "done", "default_cwd": "", "instructions": "",
                          "permission_mode": "ask", "remote_control": False, "kalibridge_offer": False, "helper_model": {},
                          "models": {k: {"name": v["name"]} for k, v in s["models"].items() if v.get("name")},

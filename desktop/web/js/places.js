@@ -2,6 +2,13 @@
 /* The computer a chat or job works on: the PC that runs RioFlow, or a laptop whose user switched that on in RioFlow Companion. */
 
 const companion = () => (window.chrome?.webview && S.state?.device) || "";         // this page is in RioFlow Companion, on this computer
+/** RioFlow Companion on this computer can't show its own updates yet: those since 1.5.0 give their version to the page. */
+const oldCompanion = () => !!companion() && !window.RioCompanion;
+async function updateCompanion() {
+  if (!await ask({ title: "Update RioFlow Companion", text: `This computer has a version older than 1.5.0. Download ${S.state.companion}, close this window, then open the downloaded file. You stay connected, and from then on Companion shows its updates at the bottom of its window.`, ok: "Download" })) return;
+  window.open(`https://github.com/arcsteelreactorstudios/RioFlow/releases/download/v${S.state.version}/RioFlowCompanionSetup-${S.state.companion}.exe`);
+}
+$("#oldCompanion").onclick = updateCompanion;
 const placeOn = id => !id || !!S.state.laptops.find(x => x.id === id)?.on;
 const placeHome = id => (id ? S.state.laptops.find(x => x.id === id)?.home : S.state.home);
 function placeName(id, title = false) {

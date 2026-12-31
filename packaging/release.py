@@ -32,6 +32,7 @@ def entry(version: str, file: Path) -> dict:
 if __name__ == "__main__":
     from desktop import config, updates
     companion = re.search(r"^AppVersion=(.+)$", (HERE / "companion" / "companion.iss").read_text(encoding="utf-8"), re.M)[1].strip()
+    assert companion == config.COMPANION
     key = serialization.load_pem_private_key((HERE / "update.pem").read_bytes(), None)
     out = HERE / "Output" / "update.signed"
     out.write_bytes(signed(key, {"tag": f"v{config.VERSION}",

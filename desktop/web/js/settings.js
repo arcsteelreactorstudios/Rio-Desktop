@@ -290,7 +290,7 @@ function sAdvanced(c) {
     el("h3", {}, "Always allowed"), always,
     s.always_allow.length ? el("button", { class: "btn sm", onclick: () => saveSettings({ always_allow: [] }, "Cleared").then(() => openSettings("advanced")) }, "Ask again for all of these") : null,
     el("p", { class: "muted", style: "font-size:12.5px;margin-top:22px" }, "RioFlow keeps chats, settings and the model in your user folder under .rio. RioFlow is made by Arcsteel Reactor Studios."),
-    el("p", { class: "muted", style: "font-size:12.5px" }, `Version ${S.state.version}`)].flat().filter(Boolean));
+    el("p", { class: "muted", style: "font-size:12.5px" }, companion() ? `RioFlow on the PC: version ${S.state.version}. RioFlow Companion on this computer: ${window.RioCompanion ? "version " + window.RioCompanion : "older than 1.5.0"}.` : `Version ${S.state.version}`)].flat().filter(Boolean));
 }
 
 // ------------------------------------------------------------------ smaller windows: memory, adding an MCP server

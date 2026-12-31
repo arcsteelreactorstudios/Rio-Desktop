@@ -22,7 +22,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: System.Reflection.AssemblyTitle("RioFlow Companion")]
 [assembly: System.Reflection.AssemblyCompany("Arcsteel Reactor Studios")]
-[assembly: System.Reflection.AssemblyVersion("1.4.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.5.0.0")]
 
 class Companion : Form
 {
@@ -35,10 +35,12 @@ class Companion : Form
     readonly TextBox address = new TextBox { Width = 380, BorderStyle = BorderStyle.FixedSingle, AccessibleName = "Address" };
     readonly Label about = Words(""), code = Words("");
     readonly Button go = Press("Connect"), yes = Press("Yes, it's the same"), no = Press("No");
-    readonly Panel bar = new Panel { Dock = DockStyle.Bottom, Height = 42, Visible = false, BackColor = Color.FromArgb(36, 37, 40) };
+    readonly Panel bar = new Panel { Dock = DockStyle.Bottom, Height = 42, Visible = false, BackColor = Color.FromArgb(11, 13, 15) };
     readonly CheckBox allow = new CheckBox { Text = "Let RioFlow work on this computer", AutoSize = true, AutoCheck = false, Location = new Point(12, 11) };
     readonly Label doing = new Label { AutoSize = true, Location = new Point(300, 11), AccessibleName = "What RioFlow does here" };
     readonly Button stop = Press("Stop");
+    readonly LinkLabel version = new LinkLabel { AutoSize = true, LinkBehavior = LinkBehavior.HoverUnderline, LinkColor = Color.FromArgb(182, 190, 195), AccessibleName = "Version" };
+    readonly Button update = Press("Update");
     readonly Badge badge = new Badge();
     readonly HashSet<string> busy = new HashSet<string>();
     readonly Timer quiet = new Timer { Interval = 20000 };
@@ -59,10 +61,10 @@ class Companion : Form
         ClientSize = new Size(1180, 780);
         MinimumSize = new Size(420, 480);
         StartPosition = FormStartPosition.CenterScreen;
-        BackColor = Color.FromArgb(27, 28, 30);
-        ForeColor = Color.FromArgb(236, 236, 236);
+        BackColor = Color.FromArgb(20, 23, 26);
+        ForeColor = Color.FromArgb(238, 241, 242);
         Font = new Font("Segoe UI", 10);
-        address.BackColor = Color.FromArgb(43, 44, 47);
+        address.BackColor = Color.FromArgb(38, 43, 48);
         address.ForeColor = ForeColor;
         code.Font = new Font("Consolas", 16);
         code.AccessibleName = "Safety code";
@@ -71,7 +73,7 @@ class Companion : Form
         buttons.Controls.AddRange(new Control[] { go, yes, no });
         Label title = Words("RioFlow Companion");
         title.Font = new Font("Segoe UI Semibold", 18);
-        box.Controls.AddRange(new Control[] { title, Words("The address of the PC that runs RioFlow. On that PC, open RioFlow's settings, then Advanced, and press “Connect a computer”."), address, about, code, buttons });
+        box.Controls.AddRange(new Control[] { title, Words("The address of the PC that runs RioFlow. On that PC, open RioFlow's settings, then Advanced, and press “Connect a computer”."), address, about, code, buttons, Words("Companion " + Mine) });
         start.Controls.Add(box);
         EventHandler middle = delegate { box.Location = new Point(Math.Max(12, (start.Width - box.Width) / 2), Math.Max(12, (start.Height - box.Height) / 3)); };
         start.Resize += middle;
@@ -79,12 +81,17 @@ class Companion : Form
         Controls.Add(start);
         stop.Margin = new Padding(0);
         stop.Visible = false;
-        bar.Controls.AddRange(new Control[] { allow, doing, stop });
+        update.Margin = new Padding(0);
+        update.Visible = false;
+        bar.Controls.AddRange(new Control[] { allow, doing, version, update, stop });
         bar.Layout += delegate
         {
             doing.Left = allow.Right + 16;
             stop.Location = new Point(bar.Width - stop.Width - 10, (bar.Height - stop.Height) / 2);
-            allow.Top = doing.Top = (bar.Height - allow.Height) / 2;
+            update.Location = new Point((stop.Visible ? stop.Left : bar.Width) - update.Width - 10, stop.Top);
+            version.Left = (update.Visible ? update.Left : stop.Visible ? stop.Left : bar.Width) - version.Width - 12;
+            if (version.Left < doing.Right + 8) version.Left = bar.Width;             // no room in a narrow window
+            allow.Top = doing.Top = version.Top = (bar.Height - allow.Height) / 2;
         };
         Controls.Add(bar);
         allow.Click += async delegate { if (helper == null) await Allow(); else End("Off"); };
@@ -92,7 +99,16 @@ class Companion : Form
         badge.Stop.Click += delegate { End("Stopped"); };
         quiet.Tick += delegate { quiet.Stop(); badge.Hide(); };
         FormClosing += delegate { End(""); };
-        FormClosed += delegate(object s, FormClosedEventArgs e) { if (e.CloseReason == CloseReason.UserClosing) Install(); };
+        FormClosed += delegate(object s, FormClosedEventArgs e) { if (e.CloseReason != CloseReason.WindowsShutDown) Install(); };
+        Say("");
+        version.Click += delegate { LookForUpdate(); };
+        update.Click += delegate
+        {
+            if (Another()) { MessageBox.Show(this, "Another Companion window is open. Close that one first.", "Update"); return; }
+            if (busy.Count > 0 && MessageBox.Show(this, "RioFlow is working on this computer. Updating stops that.", "Update now?", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
+            reopen = true;
+            Close();
+        };
         Shown += delegate { LookForUpdate(); };
         again.Tick += delegate { LookForUpdate(); };
         again.Start();
@@ -200,6 +216,7 @@ class Companion : Form
                 WebView2 view = new WebView2 { Dock = DockStyle.Fill, Visible = false, DefaultBackgroundColor = BackColor };
                 Controls.Add(view);
                 await view.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(null, Path.Combine(Home, "web")));
+                await view.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync("window.RioCompanion = '" + Mine + "'");   // the page can say which version this is
                 web = view;
                 CoreWebView2 core = web.CoreWebView2;
                 core.Settings.AreDevToolsEnabled = false;
@@ -234,17 +251,32 @@ class Companion : Form
         + "59c6179a221388d8f4b6befd2e49fed28b5e298695a059f885f2c20ed11da2b6c5e0ed4d60a2731de5da001a7693559d1ed30ca5bef21badf15f66e248b5f1bb"
         + "cc285f31f19908bc2572298f70af9b4063093c83830f190b3a12e16b4f0d6ab7d9bbdfe0787a3bda9e7acb9461d1dab1537519eab3a38bf9b421b4bc3a2be01b";
     readonly Timer again = new Timer { Interval = 6 * 3600 * 1000 };
+    static readonly string Mine = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
     string setup = "", setupHash = "";
+    bool reopen, looking;
 
-    /// Get a newer version, if there is one. It is installed when the window is closed. Without a connection nothing happens.
+    void Say(string news) { version.Text = "Companion " + Mine + news; }
+
+    /// Get a newer version, if there is one. It is installed with the Update button, or when the window is closed.
     async void LookForUpdate()
     {
+        if (looking) return;
+        looking = true;
+        Say(" · looking for updates…");
         try
         {
             string[] got = await Task.Run((Func<string[]>)Fetch);
-            if (got != null) { setup = got[0]; setupHash = got[1]; }
+            if (got != null)
+            {
+                setup = got[0];
+                setupHash = got[1];
+                update.Text = "Update to " + got[2];
+                update.Visible = true;
+            }
+            Say(got == null ? " · up to date" : "");
         }
-        catch (Exception) { }                                        // next time
+        catch (Exception) { Say(" · couldn't look for updates"); }    // next time, or with a click on it
+        looking = false;
     }
 
     static byte[] Bytes(string hex)
@@ -254,7 +286,7 @@ class Companion : Form
         return b;
     }
 
-    /// The setup of a newer version and its SHA-256, or null.
+    /// The setup of a newer version, its SHA-256 and its number, or null when this is the newest.
     static string[] Fetch()
     {
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
@@ -267,26 +299,25 @@ class Companion : Form
         {
             rsa.PersistKeyInCsp = false;
             rsa.ImportParameters(new RSAParameters { Modulus = Bytes(Key), Exponent = new byte[] { 1, 0, 1 } });
-            if (!rsa.VerifyData(text, "SHA256", Convert.FromBase64String(Encoding.ASCII.GetString(about, 0, line)))) return null;
+            if (!rsa.VerifyData(text, "SHA256", Convert.FromBase64String(Encoding.ASCII.GetString(about, 0, line)))) throw new InvalidDataException();
         }
         Dictionary<string, object> all = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(text));
         Dictionary<string, object> mine = (Dictionary<string, object>)all["companion"];
         string tag = (string)all["tag"], file = (string)mine["file"], hash = (string)mine["sha256"], path = Path.Combine(folder, Path.GetFileName(file));
-        Version now = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-        if (new Version((string)mine["version"]) <= new Version(now.Major, now.Minor, now.Build))
+        if (new Version((string)mine["version"]) <= new Version(Mine))
         {
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
             return null;
         }
-        if (!Regex.IsMatch(tag, @"^v[\d.]+$") || !Regex.IsMatch(file, @"^[\w.-]+\.exe$")) return null;
+        if (!Regex.IsMatch(tag, @"^v[\d.]+$") || !Regex.IsMatch(file, @"^[\w.-]+\.exe$")) throw new InvalidDataException();
         if (!File.Exists(path) || Sha256(File.ReadAllBytes(path)) != hash)
         {
             byte[] data = Download(Releases + "/download/" + tag + "/" + file, (int)mine["size"]);
-            if (Sha256(data) != hash) return null;
+            if (Sha256(data) != hash) throw new InvalidDataException();
             Directory.CreateDirectory(folder);
             File.WriteAllBytes(path, data);
         }
-        return new[] { path, hash };
+        return new[] { path, hash, (string)mine["version"] };
     }
 
     static byte[] Download(string url, int most)
@@ -308,14 +339,17 @@ class Companion : Form
         }
     }
 
+    static bool Another() { return Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName).Length > 1; }
+
     void Install()
     {
         try
         {
-            if (setup == "" || Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName).Length > 1 || Sha256(File.ReadAllBytes(setup)) != setupHash) return;
-            Process.Start(new ProcessStartInfo(setup, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /MERGETASKS=!desktopicon") { UseShellExecute = false });
+            if (setup == "" || Another()) return;
+            if (Sha256(File.ReadAllBytes(setup)) != setupHash) throw new InvalidDataException("The downloaded file changed. Open Companion again to download it again.");
+            Process.Start(new ProcessStartInfo(setup, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /MERGETASKS=!desktopicon" + (reopen ? " /REOPEN=1" : "")) { UseShellExecute = false });
         }
-        catch (Exception) { }                                        // the old version stays; it is tried again next time
+        catch (Exception e) { if (reopen) MessageBox.Show(e.Message, "RioFlow Companion wasn't updated", MessageBoxButtons.OK, MessageBoxIcon.Warning); }     // the old version stays; it is tried again next time
     }
 
     // ------------------------------------------------------------------ RioFlow works on this computer
