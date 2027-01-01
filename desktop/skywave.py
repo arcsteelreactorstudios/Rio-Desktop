@@ -12,6 +12,7 @@ import base64
 import ctypes
 import hashlib
 import os
+import queue
 import re
 import subprocess
 import threading
@@ -89,6 +90,27 @@ def _fits(name: str, said: str) -> int:
     return 2 if name == said else int(f" {name} " in f" {said} ")
 
 
+class NotAnswering(RuntimeError):
+    """A program is frozen or busy. Asking it anything would wait until it is done, however long that takes."""
+
+
+def _answers(hwnd: int, seconds: float = 1) -> bool:
+    got = ctypes.c_size_t()
+    return bool(ctypes.windll.user32.SendMessageTimeoutW(wintypes.HWND(hwnd), 0, 0, 0, 2, int(seconds * 1000), ctypes.byref(got)))   # WM_NULL, give up when it hangs
+
+
+def _title(hwnd: int) -> str:
+    text = ctypes.create_unicode_buffer(200)
+    ctypes.windll.user32.InternalGetWindowText(wintypes.HWND(hwnd), text, 200)      # Windows' own copy: it doesn't ask the program
+    return text.value
+
+
+def _top_windows() -> list[int]:
+    found, each = [], ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    ctypes.windll.user32.EnumWindows(each(lambda h, _: found.append(h) or True), 0)
+    return [h for h in found if ctypes.windll.user32.IsWindowVisible(wintypes.HWND(h))]
+
+
 class SkyWave:
 
     def __init__(self):
@@ -102,6 +124,51 @@ class SkyWave:
         self.looked: tuple | None = None            # where the last picture was taken, and what was on it
         self.make_way = lambda x, y: None           # called before a click there (RioFlow Companion's bar)
         self.lock = threading.RLock()
+        self.jobs: queue.Queue | None = None        # windows are used from one thread, which may get stuck in a program
+        self.stuck = False                          # it is, in a job that was given up
+        self.job = 0                                # the job that counts; an older one must not press anything any more
+        self.mine = threading.local()
+
+    # ------------------------------------------------------------ one job at a time, never for ever
+    LIMIT = 75                                      # seconds
+
+    def _work(self, jobs):
+        _com = auto.UIAutomationInitializerInThread()         # every thread that asks about windows needs its own
+        while True:
+            number, fn, args, kw, box = jobs.get()
+            self.mine.job = number
+            try:
+                box["out"] = fn(*args, **kw)
+            except BaseException as exc:
+                box["exc"] = exc
+            self.stuck = False
+            box["done"].set()
+
+    def do(self, fn, *args, stopped=lambda: False, **kw):
+        """Do one of the jobs below. RuntimeError when it takes too long, which is when a program hangs."""
+        if self.stuck:
+            raise NotAnswering("A program on this computer is still frozen, and Sky Wave waits for it. Nothing was done. Tell the user which program you were using: "
+                               "they can wait for it or close it.")
+        if self.jobs is None:
+            self.jobs = queue.Queue()
+            threading.Thread(target=self._work, args=(self.jobs,), daemon=True, name="skywave").start()
+        self.job += 1
+        box, end = {"done": threading.Event()}, time.time() + self.LIMIT + len(str(kw.get("text") or "")) / 50
+        self.jobs.put((self.job, fn, args, kw, box))
+        while not box["done"].wait(0.1):
+            if stopped() or time.time() > end:
+                self.job += 1
+                self.stuck = not box["done"].is_set()
+                raise RuntimeError("Stopped by the user." if stopped() else "That took too long: the program is probably frozen. It is not known whether it was done. "
+                                   "Look at the window before you do it again, and tell the user if it stays like this.")
+        if "exc" in box:
+            raise box["exc"]
+        return box["out"]
+
+    def _still_wanted(self):
+        """Right before anything is pressed or typed: a job that hung and was given up must not go on when the program wakes up."""
+        if getattr(self.mine, "job", self.job) != self.job:
+            raise RuntimeError("given up")
 
     # ------------------------------------------------------------ state
     def on(self, chat_id: str):
@@ -124,8 +191,11 @@ class SkyWave:
     @staticmethod
     def _windows():
         out = []
-        for w in auto.GetRootControl().GetChildren():
+        for h in _top_windows():
             try:
+                if not _title(h) or not _answers(h):                    # a frozen one would hold up everything
+                    continue
+                w = auto.ControlFromHandle(h)
                 if w.ProcessId in OWN_PIDS or not w.Name or w.IsOffscreen or w.ClassName in ("Progman", "WorkerW"):
                     continue
                 r = w.BoundingRectangle
@@ -152,9 +222,24 @@ class SkyWave:
         return best
 
     def _target(self, window: str | None = None):
+        if window:
+            self._frozen(window)
+        elif self.hwnd and ctypes.windll.user32.IsWindow(wintypes.HWND(self.hwnd)) and not _answers(self.hwnd, self.PATIENCE):
+            raise NotAnswering(f"{_title(self.hwnd)} is frozen or busy and doesn't answer. Nothing was done. Wait a little and look again; if it stays like this, tell the user.")
         win = self._choose(window)
         self.hwnd = win.NativeWindowHandle or 0
         return win
+
+    PATIENCE = 15                                   # seconds for a program that is loading something
+
+    def _frozen(self, window: str):
+        """NotAnswering when the window that is asked for is there, but hangs."""
+        wanted = window.lower().strip()
+        for h in _top_windows():
+            if wanted in _title(h).lower():
+                if _answers(h, self.PATIENCE):
+                    return
+                raise NotAnswering(f"{_title(h)} is frozen or busy and doesn't answer. Nothing was done. Wait a little and try again; if it stays like this, tell the user.")
 
     def _choose(self, window: str | None):
         if window:
@@ -285,6 +370,12 @@ class SkyWave:
 
     def _after(self, win, before: set[int], result: dict) -> dict:
         """What an action changed goes with its result, so that the model needn't look again."""
+        try:
+            return self._changed(win, before, result)
+        except NotAnswering as exc:
+            return {**{k: v for k, v in result.items() if v is not None}, "note": "This was done. Now the program is busy: wait a little, then look at the window. Don't do it again before that.", "why": str(exc).split(". ")[0]}
+
+    def _changed(self, win, before: set[int], result: dict) -> dict:
         self.again = False
         result = {k: v for k, v in result.items() if v is not None}
         for new in [w for w in self._windows() if w.NativeWindowHandle not in before][:1]:
@@ -440,6 +531,7 @@ class SkyWave:
             if ref is not None:
                 ctl = self._ctl(ref)
                 if button == "left" and not double:
+                    self._still_wanted()
                     try:                                  # click without moving the mouse when the app allows it
                         ctl.GetInvokePattern().Invoke()
                     except Exception:
@@ -452,6 +544,7 @@ class SkyWave:
             self.make_way(x, y)
             if over := self._covering(win, x, y):
                 return {"pressed": "nothing", "why": f"another window lies over that place: {over}. Move or close it, or ask the user to."}
+            self._still_wanted()
             if button == "right":
                 auto.RightClick(x, y)
             elif double:
@@ -478,6 +571,7 @@ class SkyWave:
                     r = ctl.BoundingRectangle
                     self.make_way((r.left + r.right) // 2, (r.top + r.bottom) // 2)
                     auto.Click((r.left + r.right) // 2, (r.top + r.bottom) // 2)
+            self._still_wanted()
             _type_unicode(text)
             if enter:
                 auto.SendKeys("{Enter}")
@@ -499,6 +593,7 @@ class SkyWave:
                 k = parts[-1]
                 seq += "{" + KEY_NAMES[k.lower()] + "}" if k.lower() in KEY_NAMES else \
                     ("{" + k + "}" if k in "{}" else k.lower() if len(k) == 1 else k)
+            self._still_wanted()
             auto.SendKeys(seq, waitTime=0.3)
             return self._after(win, before, {"pressed": keys})
 

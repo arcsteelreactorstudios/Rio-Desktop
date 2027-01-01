@@ -18,6 +18,7 @@ from desktop import chats, config, devices
 
 APPS = {"desktop_snapshot", "desktop_look", "desktop_click", "desktop_type", "desktop_press_keys", "desktop_scroll", "desktop_focus_window", "launch_app"}
 FAR = {"Read", "Write", "Edit", "Glob", "Grep", "Bash", "PowerShell", "BashOutput", "KillShell", "run_python"} | APPS
+TOO_LONG = 110                                  # seconds for something in a window there; its own limit is shorter
 HOLD, GONE = 20, 45                             # seconds a laptop waits for work at a time, and after which it counts as away
 _all: dict[str, "Laptop"] = {}
 _sky = ""                                       # the laptop that Sky Wave is on for
@@ -77,8 +78,12 @@ def call(lid: str, tool: str, args: dict, cwd: str = "", chat: str = "", stopped
         x.waiting[jid] = box
         x.jobs[jid] = {"id": jid, "tool": tool, "args": args, "cwd": cwd or x.home, "chat": chat}
         x.news.notify_all()
+    end = time.time() + TOO_LONG + len(str(args.get("text") or "")) / 50 if tool in APPS else None
     try:
         while not box["done"].wait(0.2):
+            if end and time.time() > end:
+                raise RuntimeError(f"{name(lid)} didn't finish this: a program there is probably frozen. It is not known whether it was done. Tell the user to look at that "
+                                   "program, and to close RioFlow Companion there and open it again if this keeps happening.")
             if stopped():
                 with x.news:
                     x.jobs.pop(jid, None)

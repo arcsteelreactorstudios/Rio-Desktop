@@ -19,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))       # run from source: desktop/ is two folders up
 from desktop import hands  # noqa: E402
 
-VERSION = "1.5.1"
+VERSION = "1.5.2"
 BIGGEST = 40_000_000                            # bytes of a picture or document that is read
 FILES = {"Write": hands.t_write, "Edit": hands.t_edit, "Glob": hands.t_glob, "Grep": hands.t_grep, "Bash": hands.t_bash, "PowerShell": hands.t_powershell,
          "BashOutput": hands.t_bash_output, "KillShell": hands.t_kill_shell, "run_python": hands.t_run_python}
@@ -172,7 +172,7 @@ class Helper:
             try:
                 if not self.sky:
                     raise RuntimeError("Sky Wave is off on this computer")
-                answer.put({"out": getattr(skywave.SKY, APPS[job["tool"]])(**job["args"])})
+                answer.put({"out": skywave.SKY.do(getattr(skywave.SKY, APPS[job["tool"]]), **job["args"])})
             except Exception as exc:
                 answer.put({"error": f"{type(exc).__name__}: {exc}"})
 

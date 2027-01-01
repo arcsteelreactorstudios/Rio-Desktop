@@ -549,7 +549,7 @@ def t_request_sky(ctx, reason, app=None):
     ctx.emit({"type": "pane", "pane": "skywave"})
     out = {"sky_wave": "on", "note": "The desktop_* tools and launch_app work now."}
     if app:
-        out["launch"] = laptops.use(ctx, "launch_app", {"app": app}) if ctx.computer else SKY.launch(app)
+        out["launch"] = laptops.use(ctx, "launch_app", {"app": app}) if ctx.computer else SKY.do(SKY.launch, app, stopped=ctx.stopped)
     return out
 
 
@@ -557,7 +557,7 @@ def _sky(ctx, fn, *a, **kw):
     if not SKY.is_on(ctx.chat_id):
         return {"error": "Sky Wave is off. Call request_sky_wave first (the user must approve)."}
     ctx.emit({"type": "pane", "pane": "skywave"})
-    return fn(*a, **kw)
+    return SKY.do(fn, *a, stopped=ctx.stopped, **kw)
 
 
 def t_d_snap(ctx, window=None):
@@ -578,7 +578,7 @@ def t_d_click(ctx, ref=None, x=None, y=None, button="left", double=False, px=Non
 
 
 def t_d_type(ctx, text, ref=None, clear=False, enter=False):
-    return _sky(ctx, SKY.type_text, text, ref, clear, enter)
+    return _sky(ctx, SKY.type_text, text=text, ref=ref, clear=clear, enter=enter)
 
 
 def t_d_keys(ctx, keys):

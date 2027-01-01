@@ -22,7 +22,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: System.Reflection.AssemblyTitle("RioFlow Companion")]
 [assembly: System.Reflection.AssemblyCompany("Arcsteel Reactor Studios")]
-[assembly: System.Reflection.AssemblyVersion("1.5.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.5.2.0")]
 
 class Companion : Form
 {
